@@ -40,20 +40,52 @@ $lanIp = (Get-NetIPAddress -AddressFamily IPv4 |
 
 $keystorePath = Join-Path $Root "web\src\main\resources\keystore.p12"
 $cerPath = Join-Path $Root "web\src\main\resources\exam-dev.cer"
-if (-not (Test-Path $keystorePath)) {
+$prevPref = $ErrorActionPreference
+$ErrorActionPreference = "Continue"
+$needCertGen = -not ((Test-Path $keystorePath) -and (Test-Path $cerPath))
+if (-not $needCertGen) {
+    $certInfo = (keytool -list -v -keystore $keystorePath -storepass examdevpass 2>&1) -join "`n"
+    if ($certInfo -notmatch "exam-root-ca" -or $certInfo -notmatch "serverAuth") {
+        $needCertGen = $true
+    } elseif ($lanIp -and ($certInfo -notmatch [regex]::Escape($lanIp))) {
+        $needCertGen = $true
+    }
+}
+
+if ($needCertGen) {
+    $cnVal = if ($lanIp) { $lanIp } else { "localhost" }
     $sanExt = if ($lanIp) { "SAN=DNS:localhost,IP:127.0.0.1,IP:$lanIp" } else { "SAN=DNS:localhost,IP:127.0.0.1" }
-    Write-Host "[2/4] Dang tao chung chi HTTPS dev (keystore.p12, $sanExt)..." -ForegroundColor Green
+    Write-Host "[2/4] Dang tao Root CA + chung chi HTTPS chuan iOS ($sanExt)..." -ForegroundColor Green
+    Remove-Item -Force -ErrorAction SilentlyContinue $keystorePath, $cerPath
+    $caStore = Join-Path $env:TEMP "exam-root-ca.p12"
+    $csrFile = Join-Path $env:TEMP "exam-dev.csr"
+    $leafFile = Join-Path $env:TEMP "exam-dev-leaf.cer"
+    Remove-Item -Force -ErrorAction SilentlyContinue $caStore, $csrFile, $leafFile
+
+    keytool -genkeypair -alias exam-root-ca -keyalg RSA -keysize 2048 `
+        -storetype PKCS12 -keystore $caStore -validity 3650 -storepass examdevpass `
+        -dname "CN=ExamFace Dev Root CA,OU=ExamSystem,O=DoAn,L=Hanoi,C=VN" `
+        -ext "BC:critical=ca:true" -ext "KU:critical=keyCertSign,cRLSign" -noprompt
+    keytool -exportcert -alias exam-root-ca -keystore $caStore -storepass examdevpass -file $cerPath -noprompt
+
     keytool -genkeypair -alias exam-dev -keyalg RSA -keysize 2048 `
-        -storetype PKCS12 -keystore $keystorePath `
-        -validity 3650 -storepass examdevpass `
-        -dname "CN=ExamFaceDev,OU=ExamSystem,O=DoAn,L=Hanoi,C=VN" `
-        -ext $sanExt -ext "BC=ca:true"
+        -storetype PKCS12 -keystore $keystorePath -validity 365 -storepass examdevpass `
+        -dname "CN=$cnVal,OU=ExamSystem,O=DoAn,L=Hanoi,C=VN" -noprompt
+    keytool -certreq -alias exam-dev -keystore $keystorePath -storepass examdevpass -file $csrFile -noprompt
+    keytool -gencert -alias exam-root-ca -keystore $caStore -storepass examdevpass `
+        -infile $csrFile -outfile $leafFile -validity 365 `
+        -ext $sanExt -ext "BC:critical=ca:false" -ext "KU:critical=digitalSignature,keyEncipherment" -ext "EKU=serverAuth" -noprompt
+
+    keytool -importcert -trustcacerts -alias exam-root-ca -keystore $keystorePath -storepass examdevpass -file $cerPath -noprompt
+    keytool -importcert -trustcacerts -alias exam-dev -keystore $keystorePath -storepass examdevpass -file $leafFile -noprompt
+    Remove-Item -Force -ErrorAction SilentlyContinue $caStore, $csrFile, $leafFile
+    if (-not (Test-Path $keystorePath) -or -not (Test-Path $cerPath)) {
+        Write-Error "Khong tao duoc chung chi keystore.p12 / exam-dev.cer."
+    }
 } else {
-    Write-Host "[2/4] Da co keystore.p12." -ForegroundColor Green
+    Write-Host "[2/4] Da co keystore.p12 chuan SAN ($lanIp)." -ForegroundColor Green
 }
-if (-not (Test-Path $cerPath)) {
-    keytool -exportcert -alias exam-dev -keystore $keystorePath -storepass examdevpass -file $cerPath
-}
+$ErrorActionPreference = $prevPref
 
 # 3. Bat Python FastAPI neu cong 8000 chua mo
 $facePortOpen = Test-NetConnection -ComputerName "127.0.0.1" -Port 8000 -InformationLevel Quiet -WarningAction SilentlyContinue
