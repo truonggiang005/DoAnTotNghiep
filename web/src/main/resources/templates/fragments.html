@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:fragment="pwaHead">
+        <meta name="theme-color" content="#0f172a">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+        <meta name="apple-mobile-web-app-title" content="ExamFace">
+        <link rel="manifest" th:href="@{/manifest.webmanifest}">
+        <link rel="apple-touch-icon" th:href="@{/images/icon-192.png}">
+    </th:block>
+</head>
+<body>
+<header th:fragment="navbar(currentUser)" class="topbar">
+    <div class="topbar-row">
+        <div class="brand">ExamFace — Thi cử &amp; Khuôn mặt</div>
+        <div style="display:flex;align-items:center;gap:0.45rem;">
+            <button type="button" id="btnInstallPwa" class="pwa-install-btn">Cài App</button>
+            <button type="button" id="btnMobileMenu" class="menu-toggle" th:if="${currentUser != null}" aria-expanded="false">☰ Menu</button>
+        </div>
+    </div>
+
+    <div id="mainNavActions" class="nav-actions" th:if="${currentUser != null}">
+        <span class="muted" style="color:#94a3b8;" th:text="${currentUser.fullName + ' (' + currentUser.role.displayName + ')'}">Người dùng</span>
+        <a th:if="${currentUser.role.name() == 'STAFF'}" th:href="@{/staff/dashboard}">Tổng quan</a>
+        <a th:if="${currentUser.role.name() == 'STAFF'}" th:href="@{/staff/exams}">Kỳ thi &amp; Ca</a>
+        <a th:if="${currentUser.role.name() == 'STAFF'}" th:href="@{/staff/rooms}">Phòng thi</a>
+        <a th:if="${currentUser.role.name() == 'STAFF'}" th:href="@{/staff/students}">Sinh viên</a>
+        <a th:if="${currentUser.role.name() == 'STAFF'}" th:href="@{/staff/proctors}">Giám thị</a>
+        <a th:if="${currentUser.role.name() == 'STAFF'}" th:href="@{/staff/photos}">Duyệt ảnh</a>
+        <a th:if="${currentUser.role.name() == 'STAFF'}" th:href="@{/staff/face-matching}">So khớp 1:1</a>
+        <a th:if="${currentUser.role.name() == 'STAFF'}" th:href="@{/staff/schedule}">Xếp lịch</a>
+        <a th:if="${currentUser.role.name() == 'STAFF'}" th:href="@{/staff/tickets}">Vé QR</a>
+        <a th:if="${currentUser.role.name() == 'STAFF'}" th:href="@{/staff/monitor}">Theo dõi</a>
+        <a th:if="${currentUser.role.name() == 'STAFF'}" th:href="@{/staff/reports}">Biên bản</a>
+        <a th:if="${currentUser.role.name() == 'STAFF'}" th:href="@{/staff/import}">Excel</a>
+        <a th:if="${currentUser.role.name() == 'STAFF'}" th:href="@{/staff/audit-logs}">Nhật ký</a>
+        <a th:if="${currentUser.role.name() == 'PROCTOR'}" th:href="@{/proctor/dashboard}">Tổng quan</a>
+        <a th:if="${currentUser.role.name() == 'PROCTOR'}" th:href="@{/proctor/sessions}">Ca coi thi &amp; Trạm quét</a>
+        <a th:if="${currentUser.role.name() == 'STUDENT'}" th:href="@{/student/dashboard}">Tổng quan</a>
+        <a th:if="${currentUser.role.name() == 'STUDENT'}" th:href="@{/student/consent}">Đồng ý dữ liệu</a>
+        <a th:if="${currentUser.role.name() == 'STUDENT'}" th:href="@{/student/photo}">Ảnh thẻ</a>
+        <a th:if="${currentUser.role.name() == 'STUDENT'}" th:href="@{/student/schedule}">Lịch thi &amp; Vé QR</a>
+        <a th:href="@{/notifications}">Thông báo <span th:if="${unreadNotifications != null && unreadNotifications > 0}" class="badge badge-down" th:text="${unreadNotifications}">0</span></a>
+        <form th:action="@{/logout}" method="post" style="margin:0;">
+            <button type="submit" class="btn btn-link">Đăng xuất</button>
+        </form>
+    </div>
+
+    <nav class="mobile-bottom-nav" th:if="${currentUser != null}">
+        <th:block th:if="${currentUser.role.name() == 'PROCTOR'}">
+            <a th:href="@{/proctor/dashboard}">Tổng quan</a>
+            <a th:href="@{/proctor/sessions}">Ca coi thi</a>
+            <a th:href="@{/notifications}">Thông báo</a>
+        </th:block>
+        <th:block th:if="${currentUser.role.name() == 'STUDENT'}">
+            <a th:href="@{/student/dashboard}">Tổng quan</a>
+            <a th:href="@{/student/consent}">Đồng ý</a>
+            <a th:href="@{/student/photo}">Ảnh thẻ</a>
+            <a th:href="@{/student/schedule}">Vé QR</a>
+            <a th:href="@{/notifications}">Thông báo</a>
+        </th:block>
+        <th:block th:if="${currentUser.role.name() == 'STAFF'}">
+            <a th:href="@{/staff/dashboard}">Tổng quan</a>
+            <a th:href="@{/staff/exams}">Kỳ thi</a>
+            <a th:href="@{/staff/schedule}">Xếp lịch</a>
+            <a th:href="@{/staff/monitor}">Theo dõi</a>
+            <a th:href="@{/notifications}">Thông báo</a>
+        </th:block>
+    </nav>
+    <script th:src="@{/js/app.js}" defer></script>
+</header>
+
+<div th:fragment="alerts">
+    <div th:if="${successMsg}" class="alert alert-success" th:text="${successMsg}">Thành công</div>
+    <div th:if="${errorMsg}" class="alert alert-danger" th:text="${errorMsg}">Có lỗi xảy ra</div>
+</div>
+</body>
+</html>

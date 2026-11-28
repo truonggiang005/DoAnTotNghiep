@@ -1,0 +1,106 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>Cán bộ khảo thí - Tổng quan</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div class="card">
+        <h2>Bảng điều khiển Cán bộ khảo thí</h2>
+        <p class="muted">Đã xác thực 2 lớp (Mật khẩu + OTP). Quản lý dữ liệu thi cử, nhập Excel và theo dõi nhật ký thao tác.</p>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h3>Kỳ thi</h3>
+            <div class="stat-num" th:text="${counts.exams}">0</div>
+            <p class="muted">Môn thi hiện có: <strong th:text="${counts.subjects}">0</strong></p>
+            <a class="btn btn-primary btn-sm" th:href="@{/staff/exams}">Quản lý kỳ thi &amp; ca</a>
+        </div>
+        <div class="card">
+            <h3>Phòng thi</h3>
+            <div class="stat-num" th:text="${counts.rooms}">0</div>
+            <p class="muted">Quản lý sức chứa &amp; số giám thị</p>
+            <a class="btn btn-primary btn-sm" th:href="@{/staff/rooms}">Quản lý phòng thi</a>
+        </div>
+        <div class="card">
+            <h3>Sinh viên</h3>
+            <div class="stat-num" th:text="${counts.students}">0</div>
+            <p class="muted">Danh sách thí sinh &amp; lối đặc biệt</p>
+            <a class="btn btn-primary btn-sm" th:href="@{/staff/students}">Quản lý sinh viên</a>
+        </div>
+        <div class="card">
+            <h3>Giám thị</h3>
+            <div class="stat-num" th:text="${counts.proctors}">0</div>
+            <p class="muted">Hồ sơ giám thị coi thi</p>
+            <a class="btn btn-primary btn-sm" th:href="@{/staff/proctors}">Quản lý giám thị</a>
+        </div>
+        <div class="card">
+            <h3>Ảnh thẻ chờ duyệt</h3>
+            <div class="stat-num" th:text="${pendingPhotosCount}">0</div>
+            <p class="muted">Hồ sơ khuôn mặt sinh viên cần duyệt</p>
+            <a class="btn btn-primary btn-sm" th:href="@{/staff/photos}">Mở danh sách duyệt ảnh</a>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h3>Trạng thái dịch vụ Python AI (face/)</h3>
+            <p>
+                <span th:class="${faceHealth.reachable} ? 'badge badge-up' : 'badge badge-down'"
+                      th:text="${faceHealth.status}">DOWN</span>
+                <span th:if="${faceHealth.reachable}" th:class="${faceHealth.antiSpoofLoaded} ? 'badge badge-up' : 'badge'"
+                      th:text="${faceHealth.antiSpoofLoaded ? 'Anti-Spoof: ON' : 'Anti-Spoof: Chưa nạp'}">Anti-Spoof</span>
+                <span th:if="${faceHealth.reachable}" th:class="${faceHealth.imageQualityLoaded} ? 'badge badge-up' : 'badge'"
+                      th:text="${faceHealth.imageQualityLoaded ? 'Quality AI: ON' : 'Quality: Cơ bản'}">Quality</span>
+            </p>
+            <p class="muted" th:text="${faceHealth.message}">Đang kiểm tra...</p>
+        </div>
+
+        <div class="card">
+            <h3>Nhập liệu nhanh &amp; Nhật ký</h3>
+            <p class="muted">Tải file Excel mẫu, nhập hàng loạt và theo dõi nhật ký bảo mật.</p>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                <a class="btn btn-primary" th:href="@{/staff/schedule}">Xếp lịch OR-Tools</a>
+                <a class="btn btn-secondary" th:href="@{/staff/import}">Nhập Excel</a>
+                <a class="btn btn-secondary" th:href="@{/staff/audit-logs}">Xem nhật ký thao tác</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Hoạt động gần nhất</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Thời gian (UTC)</th>
+                    <th>Tài khoản</th>
+                    <th>Vai trò</th>
+                    <th>Hành động</th>
+                    <th>Chi tiết</th>
+                    <th>IP</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="log, iter : ${recentLogs}" th:if="${iter.index < 10}">
+                    <td th:text="${log.createdAt}">2026-01-01</td>
+                    <td th:text="${log.actorUsername}">user</td>
+                    <td th:text="${log.actorRole}">STAFF</td>
+                    <td><span class="badge" th:text="${log.action}">ACTION</span></td>
+                    <td th:text="${log.detail}">detail</td>
+                    <td th:text="${log.ipAddress}">127.0.0.1</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

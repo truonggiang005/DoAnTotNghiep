@@ -1,0 +1,143 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>Biên bản phòng thi - Giám thị</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments :: alerts}"></div>
+
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+            <div>
+                <h2 style="margin-bottom:0.2rem;"
+                    th:text="${'Biên bản Phòng ' + roomSession.room.roomCode + ' — ' + roomSession.shift.shiftCode}">Biên bản</h2>
+                <p class="muted" style="margin:0;"
+                   th:text="${roomSession.shift.exam.examCode + ' | ' + roomSession.shift.subject.subjectCode + ' - ' + roomSession.shift.subject.name + ' (' + roomSession.shift.examDate + ')'}">Thông tin</p>
+            </div>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+                <span th:class="${report.status.name() == 'LOCKED'} ? 'badge badge-up' : (${report.status.name() == 'CONFIRMED'} ? 'badge badge-warn' : 'badge')"
+                      th:text="${report.status.displayName}">DRAFT</span>
+                <a class="btn btn-secondary btn-sm" th:href="@{/proctor/sessions/{id}/station(id=${roomSession.id})}">Trạm quét</a>
+                <a class="btn btn-secondary btn-sm" th:href="@{/proctor/sessions/{id}/recheck(id=${roomSession.id})}">Quét lại</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <div class="muted">Tổng thí sinh xếp phòng</div>
+            <div class="stat-num" th:text="${report.totalAssigned}">0</div>
+        </div>
+        <div class="card">
+            <div class="muted">Xanh tự động</div>
+            <div class="stat-num" th:text="${report.totalCheckedInGreen}">0</div>
+        </div>
+        <div class="card">
+            <div class="muted">Duyệt thủ công</div>
+            <div class="stat-num" th:text="${report.totalManualApproved}">0</div>
+        </div>
+        <div class="card">
+            <div class="muted">Vắng / Từ chối</div>
+            <div class="stat-num" th:text="${report.totalRejectedOrAbsent}">0</div>
+        </div>
+        <div class="card">
+            <div class="muted">Sự cố ghi nhận</div>
+            <div class="stat-num" th:text="${report.totalIncidents}">0</div>
+        </div>
+        <div class="card">
+            <div class="muted">Lượt quét lại</div>
+            <div class="stat-num" th:text="${report.totalRechecks}">0</div>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h3>Xác nhận biên bản cuối ca</h3>
+            <p class="muted" th:if="${report.confirmedByProctor != null}">
+                Xác nhận gần nhất bởi <strong th:text="${report.confirmedByProctor.fullName}">Giám thị</strong>
+                lúc <span th:text="${report.confirmedAt}">time</span>.
+            </p>
+            <form th:action="@{/proctor/sessions/{id}/report/confirm(id=${roomSession.id})}" method="post">
+                <label>Ghi chú tổng kết phòng thi</label>
+                <textarea name="summaryNote" rows="4"
+                          th:text="${report.summaryNote}"
+                          th:disabled="${report.status.name() == 'LOCKED'}"
+                          placeholder="Nhận xét diễn biến phòng thi, các trường hợp vắng, ca Đỏ hoặc sự cố đã xử lý..."
+                          style="margin-bottom:0.75rem;"></textarea>
+                <button th:if="${report.status.name() != 'LOCKED'}" type="submit" class="btn btn-primary">
+                    Xác nhận &amp; Gửi biên bản cho Khảo thí
+                </button>
+                <div th:if="${report.status.name() == 'LOCKED'}" class="alert alert-success">
+                    Biên bản đã được Khảo thí chốt khóa.
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3>Bổ sung sự cố vào biên bản</h3>
+            <form th:if="${report.status.name() != 'LOCKED'}"
+                  th:action="@{/proctor/sessions/{id}/incidents(id=${roomSession.id})}" method="post">
+                <input type="hidden" name="back" value="report">
+                <label>Loại sự cố</label>
+                <select name="incidentType" required style="margin-bottom:0.5rem;">
+                    <option th:each="t : ${incidentTypes}" th:value="${t.name()}" th:text="${t.displayName}">Loại</option>
+                </select>
+                <label>Mức độ</label>
+                <select name="severity" required style="margin-bottom:0.5rem;">
+                    <option th:each="s : ${severities}" th:value="${s.name()}" th:text="${s.name()}">MEDIUM</option>
+                </select>
+                <label>Thí sinh (nếu có)</label>
+                <select name="ticketId" style="margin-bottom:0.5rem;">
+                    <option value="">-- Chung cả phòng --</option>
+                    <option th:each="t : ${tickets}" th:value="${t.id}"
+                            th:text="${t.student.studentCode + ' - ' + t.student.user.fullName}">SV</option>
+                </select>
+                <label>Mô tả chi tiết</label>
+                <textarea name="description" rows="2" required style="margin-bottom:0.5rem;"></textarea>
+                <label>Hướng xử lý</label>
+                <input type="text" name="actionTaken" style="margin-bottom:0.5rem;">
+                <button type="submit" class="btn btn-danger btn-sm">Ghi sự cố</button>
+            </form>
+            <p th:if="${report.status.name() == 'LOCKED'}" class="muted">Biên bản đã chốt, không thể thêm sự cố.</p>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Chi tiết sự cố trong phòng (<span th:text="${#lists.size(incidents)}">0</span>)</h3>
+        <div th:if="${#lists.isEmpty(incidents)}" class="muted">Không có sự cố nào.</div>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(incidents)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Loại sự cố</th>
+                    <th>Mức độ</th>
+                    <th>Thí sinh</th>
+                    <th>Mô tả &amp; Xử lý</th>
+                    <th>Thời gian</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="inc : ${incidents}">
+                    <td th:text="${inc.incidentType.displayName}">Loại</td>
+                    <td><span class="badge" th:text="${inc.severity.name()}">MEDIUM</span></td>
+                    <td th:text="${inc.ticket != null ? inc.ticket.student.studentCode : '-'}">-</td>
+                    <td>
+                        <div th:text="${inc.description}">Mô tả</div>
+                        <small class="muted" th:if="${inc.actionTaken != null}" th:text="${'Xử lý: ' + inc.actionTaken}"></small>
+                    </td>
+                    <td th:text="${inc.createdAt}">time</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

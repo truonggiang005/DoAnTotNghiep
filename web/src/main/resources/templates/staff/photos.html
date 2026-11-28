@@ -1,0 +1,82 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>Duyệt ảnh thẻ sinh viên</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments :: alerts}"></div>
+
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+            <h2 style="margin:0;">Duyệt ảnh thẻ sinh viên</h2>
+            <form th:action="@{/staff/photos/purge-expired}" method="post" style="margin:0;">
+                <button type="submit" class="btn btn-secondary btn-sm">Dọn dữ liệu quá hạn</button>
+            </form>
+        </div>
+
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.85rem;">
+            <a th:href="@{/staff/photos(status='PENDING')}" class="btn btn-sm"
+               th:classappend="${statusFilter == 'PENDING'} ? ' btn-primary' : ' btn-secondary'">Chờ duyệt</a>
+            <a th:href="@{/staff/photos(status='APPROVED')}" class="btn btn-sm"
+               th:classappend="${statusFilter == 'APPROVED'} ? ' btn-primary' : ' btn-secondary'">Đã duyệt</a>
+            <a th:href="@{/staff/photos(status='REJECTED')}" class="btn btn-sm"
+               th:classappend="${statusFilter == 'REJECTED'} ? ' btn-primary' : ' btn-secondary'">Từ chối</a>
+            <a th:href="@{/staff/photos(status='ALL')}" class="btn btn-sm"
+               th:classappend="${statusFilter == 'ALL'} ? ' btn-primary' : ' btn-secondary'">Tất cả</a>
+        </div>
+    </div>
+
+    <div th:if="${#lists.isEmpty(profiles)}" class="card muted">
+        Không có hồ sơ ảnh nào trong mục này.
+    </div>
+
+    <div class="grid" th:if="${!#lists.isEmpty(profiles)}">
+        <div class="card" th:each="p : ${profiles}">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+                <strong th:text="${p.student.studentCode + ' - ' + p.student.user.fullName}">SV001</strong>
+                <span th:class="${p.approvalStatus.name() == 'APPROVED'} ? 'badge badge-up' : (${p.approvalStatus.name() == 'REJECTED' || p.approvalStatus.name() == 'EXPIRED'} ? 'badge badge-down' : 'badge')"
+                      th:text="${p.approvalStatus.displayName}">PENDING</span>
+            </div>
+
+            <div th:if="${p.photoEncryptedPath != null}" style="margin-bottom:0.6rem;">
+                <img th:src="@{/staff/photos/{id}/image(id=${p.id})}" alt="Ảnh thẻ SV"
+                     style="width:100%;max-height:220px;object-fit:contain;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;">
+            </div>
+
+            <p class="muted" style="font-size:0.84rem;">
+                Lớp: <span th:text="${p.student.className}">CNTT01</span> |
+                Hoạt động: <strong th:text="${p.active ? 'Đang dùng' : 'Không'}">Không</strong><br>
+                Điểm chất lượng: <strong th:text="${p.qualityScore != null ? p.qualityScore : 'N/A'}">N/A</strong><br>
+                Đặc trưng 1:1: <strong th:text="${p.embeddingEncrypted != null ? 'Đã trích xuất (' + p.modelVersion + ')' : 'Chưa trích xuất'}">Chưa</strong><br>
+                Chỉ số: <code th:text="${p.qualityMetricsJson}" style="font-size:0.75rem;word-break:break-all;">{}</code><br>
+                Hạn xóa: <span th:text="${p.purgeAfter}">2026</span>
+            </p>
+
+            <div th:if="${p.approvalStatus.name() != 'EXPIRED'}" style="display:flex;flex-direction:column;gap:0.5rem;">
+                <form th:if="${p.approvalStatus.name() == 'APPROVED' && p.embeddingEncrypted == null}"
+                      th:action="@{/staff/photos/{id}/extract(id=${p.id},status=${statusFilter})}" method="post" style="margin:0;">
+                    <button type="submit" class="btn btn-secondary btn-sm btn-full">Trích xuất đặc trưng (AI)</button>
+                </form>
+
+                <form th:action="@{/staff/photos/{id}/approve(id=${p.id},status=${statusFilter})}" method="post" style="margin:0;">
+                    <button type="submit" class="btn btn-primary btn-sm btn-full">Duyệt ảnh thẻ</button>
+                </form>
+
+                <form th:action="@{/staff/photos/{id}/reject(id=${p.id},status=${statusFilter})}" method="post"
+                      style="display:flex;gap:0.35rem;margin:0;">
+                    <input name="reason" type="text" placeholder="Lý do từ chối..." required style="padding:0.35rem 0.5rem;font-size:0.85rem;">
+                    <button type="submit" class="btn btn-danger btn-sm">Từ chối</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

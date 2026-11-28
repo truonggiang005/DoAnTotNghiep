@@ -1,0 +1,175 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>Xếp lịch &amp; Phân công Giám thị (OR-Tools)</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments :: alerts}"></div>
+
+    <div class="card">
+        <h2>Xếp lịch, phòng thi &amp; Phân công giám thị (OR-Tools CP-SAT)</h2>
+        <form th:action="@{/staff/schedule}" method="get" class="filter-bar">
+            <div class="form-group">
+                <label for="examId">Chọn kỳ thi</label>
+                <select id="examId" name="examId" onchange="this.form.submit()">
+                    <option value="" th:if="${#lists.isEmpty(exams)}">-- Chưa có kỳ thi --</option>
+                    <option th:each="ex : ${exams}" th:value="${ex.id}"
+                            th:selected="${selectedExamId != null && selectedExamId == ex.id}"
+                            th:text="${ex.examCode + ' - ' + ex.name}"></option>
+                </select>
+            </div>
+        </form>
+    </div>
+
+    <div th:if="${solveSummary != null}" class="card">
+        <h3>Kết quả chạy OR-Tools (<span th:text="${solveSummary.solverStatus}">OPTIMAL</span> - <span th:text="${solveSummary.solveTimeMs + ' ms'}">0</span>)</h3>
+        <p>
+            Vé mới đã xếp: <strong th:text="${solveSummary.scheduledTicketsCount}">0</strong> |
+            Chưa xếp được: <strong th:text="${solveSummary.unassignedCount}">0</strong> |
+            Lượt giám thị mới: <strong th:text="${solveSummary.assignedProctorsCount}">0</strong> |
+            Phòng thiếu giám thị: <strong th:text="${solveSummary.understaffedRoomsCount}">0</strong>
+        </p>
+        <ul th:if="${!#lists.isEmpty(solveSummary.warnings)}">
+            <li th:each="w : ${solveSummary.warnings}" th:text="${w}" style="color:#b45309;">Cảnh báo</li>
+        </ul>
+    </div>
+
+    <div th:if="${selectedExamId != null}" class="grid">
+        <div class="card">
+            <h3>1. Chạy tối ưu tự động (OR-Tools)</h3>
+            <p class="muted">
+                Tự động xếp các đăng ký chưa có vé vào ca/phòng phù hợp (tránh trùng giờ thi của sinh viên, đúng sức chứa phòng)
+                và phân công giám thị (đủ định mức, tránh trùng giờ, không vượt ca tối đa/ngày, cân bằng tải).
+            </p>
+            <form th:action="@{/staff/schedule/solve}" method="post">
+                <input type="hidden" name="examId" th:value="${selectedExamId}">
+                <button type="submit" class="btn btn-primary">Chạy OR-Tools xếp lịch &amp; phân công</button>
+            </form>
+            <div style="margin-top:0.75rem;">
+                <a class="btn btn-secondary btn-sm" th:href="@{/staff/tickets(examId=${selectedExamId})}">Xem / Đổi phòng-ca cho vé SV</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>2. Chỉnh tay phân công giám thị</h3>
+            <div th:if="${#lists.isEmpty(roomSessions)}" class="alert alert-warn">
+                Chưa có phòng-ca nào. Hãy vào <a th:href="@{/staff/exams/{id}(id=${selectedExamId})}">Ca thi &amp; Đăng ký</a> tạo ca thi rồi chạy OR-Tools hoặc mở phòng-ca ở trang <a th:href="@{/staff/tickets(examId=${selectedExamId})}">Vé QR</a>.
+            </div>
+            <form th:if="${!#lists.isEmpty(roomSessions)}" th:action="@{/staff/schedule/assignments/manual}" method="post">
+                <input type="hidden" name="examId" th:value="${selectedExamId}">
+                <div class="form-group">
+                    <label for="roomSessionId">Phòng &amp; Ca thi</label>
+                    <select id="roomSessionId" name="roomSessionId" required>
+                        <option th:each="rs : ${roomSessions}" th:value="${rs.id}"
+                                th:text="${rs.room.roomCode + ' - ' + rs.shift.shiftCode + ' (' + rs.shift.examDate + ' ' + rs.shift.startTime + '-' + rs.shift.endTime + ')'}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="proctorId">Giám thị</label>
+                    <select id="proctorId" name="proctorId" required>
+                        <option th:each="p : ${proctors}" th:if="${p.active}" th:value="${p.id}"
+                                th:text="${p.proctorCode + ' - ' + p.user.fullName + ' (Tối đa ' + p.maxShiftsPerDay + ' ca/ngày)'}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="roleInRoom">Vai trò</label>
+                    <select id="roleInRoom" name="roleInRoom">
+                        <option th:each="r : ${proctorRoles}" th:value="${r}" th:text="${r.displayName}"></option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-secondary" th:disabled="${#lists.isEmpty(proctors)}">Phân công chỉnh tay</button>
+            </form>
+        </div>
+    </div>
+
+    <div th:if="${suggestForId != null}" class="card" style="border-color:#93c5fd;background:#eff6ff;">
+        <h3>Đề xuất giám thị thay thế cho phân công #<span th:text="${suggestForId}">1</span></h3>
+        <div th:if="${#lists.isEmpty(candidates)}" class="alert alert-warn">
+            Không còn giám thị rảnh khung giờ này và còn hạn mức ca/ngày.
+        </div>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(candidates)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Mã GV</th>
+                    <th>Họ tên</th>
+                    <th>Đơn vị</th>
+                    <th>Lý do gợi ý</th>
+                    <th>Thao tác thay thế</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="c : ${candidates}">
+                    <td><strong th:text="${c.proctor.proctorCode}">GV</strong></td>
+                    <td th:text="${c.proctor.user.fullName}">Tên</td>
+                    <td th:text="${c.proctor.department}">Khoa</td>
+                    <td th:text="${c.reason}">Lý do</td>
+                    <td>
+                        <form th:action="@{/staff/schedule/assignments/{id}/replace(id=${suggestForId})}" method="post" class="inline-form">
+                            <input type="hidden" name="examId" th:value="${selectedExamId}">
+                            <input type="hidden" name="substituteProctorId" th:value="${c.proctor.id}">
+                            <input name="reason" type="text" placeholder="Lý do thay..." style="width:150px;padding:0.3rem;font-size:0.82rem;">
+                            <button type="submit" class="btn btn-primary btn-sm">Chọn thay</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Bảng phân công giám thị (<span th:text="${#lists.size(assignments)}">0</span>)</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Phòng / Ca</th>
+                    <th>Ngày &amp; Giờ</th>
+                    <th>Giám thị</th>
+                    <th>Vai trò &amp; Nguồn</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(assignments)}">
+                    <td colspan="6" class="muted">Chưa có phân công nào.</td>
+                </tr>
+                <tr th:each="a : ${assignments}">
+                    <td><strong th:text="${a.roomSession.room.roomCode + ' - ' + a.roomSession.shift.shiftCode}">A101</strong></td>
+                    <td th:text="${a.roomSession.shift.examDate + ' (' + a.roomSession.shift.startTime + '-' + a.roomSession.shift.endTime + ')'}">Date</td>
+                    <td>
+                        <strong th:text="${a.proctor.proctorCode}">GV</strong> - <span th:text="${a.proctor.user.fullName}">Tên</span>
+                        <div class="muted" style="font-size:0.78rem;" th:if="${a.note != null}" th:text="${a.note}">note</div>
+                    </td>
+                    <td>
+                        <span th:text="${a.roleInRoom.displayName}">GT1</span>
+                        <span class="badge" th:text="${a.assignmentSource}">MANUAL</span>
+                    </td>
+                    <td><span class="badge" th:text="${a.checkinStatus.displayName}">ASSIGNED</span></td>
+                    <td style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                        <a th:if="${a.checkinStatus.name() != 'REPLACED'}"
+                           th:href="@{/staff/schedule(examId=${selectedExamId},suggestForId=${a.id})}"
+                           class="btn btn-secondary btn-sm">Đề xuất người thay</a>
+                        <form th:if="${a.checkinStatus.name() == 'ASSIGNED'}"
+                              th:action="@{/staff/schedule/assignments/{id}/remove(id=${a.id})}" method="post" style="margin:0;">
+                            <input type="hidden" name="examId" th:value="${selectedExamId}">
+                            <button type="submit" class="btn btn-danger btn-sm">Gỡ</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,173 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>Theo dõi phòng thi trực tiếp - Khảo thí</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments :: alerts}"></div>
+
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+            <div>
+                <h2 style="margin-bottom:0.2rem;">Theo dõi phòng thi trực tiếp (Realtime)</h2>
+                <p class="muted" style="margin:0;">Cập nhật tiến độ điểm danh, giám thị trực, quét lại và cảnh báo sự cố theo phòng thi.</p>
+            </div>
+            <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+                <form method="get" th:action="@{/staff/monitor}" style="display:flex;gap:0.4rem;margin:0;">
+                    <select name="examId">
+                        <option value="">Tất cả kỳ thi</option>
+                        <option th:each="e : ${exams}" th:value="${e.id}"
+                                th:selected="${selectedExamId != null && selectedExamId == e.id}"
+                                th:text="${e.examCode + ' - ' + e.name}">Kỳ thi</option>
+                    </select>
+                    <button type="submit" class="btn btn-secondary btn-sm">Lọc</button>
+                </form>
+                <button type="button" id="btnRefreshNow" class="btn btn-primary btn-sm">Làm mới</button>
+                <span class="muted" id="lastRefreshLabel" style="font-size:0.85rem;">Tự động 5s</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Trạng thái các phòng thi (<span id="roomCountLabel" th:text="${#lists.size(monitorRows)}">0</span>)</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Phòng / Ca</th>
+                    <th>Môn</th>
+                    <th>Giám thị</th>
+                    <th>Trạm quét</th>
+                    <th>Điểm danh</th>
+                    <th>Ca Đỏ / Từ chối</th>
+                    <th>Quét lại</th>
+                    <th>Sự cố</th>
+                    <th>Biên bản</th>
+                </tr>
+                </thead>
+                <tbody id="monitorTableBody">
+                <tr th:each="r : ${monitorRows}">
+                    <td>
+                        <strong th:text="${r.roomCode + ' — ' + r.shiftCode}">A101</strong><br>
+                        <small class="muted" th:text="${r.examDate + ' ' + r.timeWindow}">time</small>
+                    </td>
+                    <td th:text="${r.subjectCode}">CS101</td>
+                    <td th:text="${r.proctorSummary}">GV</td>
+                    <td>
+                        <span th:class="${r.stationStatus == 'OPEN'} ? 'badge badge-up' : 'badge'"
+                              th:text="${r.stationStatusDisplay}">OPEN</span>
+                    </td>
+                    <td th:text="${r.totalCheckedIn + ' / ' + r.totalAssigned}">0/0</td>
+                    <td>
+                        <span th:class="${(r.totalRedFlagged + r.totalRejected) > 0} ? 'badge badge-down' : 'badge'"
+                              th:text="${'Đỏ: ' + r.totalRedFlagged + ' | Từ chối: ' + r.totalRejected}">0</span>
+                    </td>
+                    <td>
+                        <span th:text="${r.recheckCount}">0</span>
+                        <span th:if="${r.recheckRedCount > 0}" class="badge badge-down" th:text="${'(' + r.recheckRedCount + ' Đỏ)'}"></span>
+                    </td>
+                    <td>
+                        <span th:class="${r.incidentCount > 0} ? 'badge badge-down' : 'badge'"
+                              th:text="${r.incidentCount}">0</span>
+                    </td>
+                    <td th:text="${r.reportStatusDisplay}">Chưa lập</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Luồng sự cố mới nhất (<span id="incidentCountLabel" th:text="${#lists.size(incidents)}">0</span>)</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Phòng / Ca</th>
+                    <th>Loại sự cố</th>
+                    <th>Mức độ</th>
+                    <th>Thí sinh</th>
+                    <th>Mô tả</th>
+                </tr>
+                </thead>
+                <tbody id="incidentTableBody">
+                <tr th:each="inc : ${incidents}">
+                    <td th:text="${inc.roomSession.room.roomCode + ' / ' + inc.roomSession.shift.shiftCode}">A101</td>
+                    <td th:text="${inc.incidentType.displayName}">Loại</td>
+                    <td>
+                        <span th:class="${inc.severity.name() == 'CRITICAL' || inc.severity.name() == 'HIGH'} ? 'badge badge-down' : 'badge'"
+                              th:text="${inc.severity.name()}">HIGH</span>
+                    </td>
+                    <td th:text="${inc.ticket != null ? inc.ticket.student.studentCode : '-'}">-</td>
+                    <td th:text="${inc.description}">Mô tả</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<script th:inline="javascript">
+    (() => {
+        const selectedExamId = [[${selectedExamId}]];
+        const rowsBody = document.getElementById('monitorTableBody');
+        const incBody = document.getElementById('incidentTableBody');
+        const roomCountLabel = document.getElementById('roomCountLabel');
+        const incCountLabel = document.getElementById('incidentCountLabel');
+        const lastRefreshLabel = document.getElementById('lastRefreshLabel');
+
+        function esc(v) {
+            return String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        async function pollMonitor() {
+            try {
+                const url = selectedExamId ? ('/staff/monitor/data?examId=' + selectedExamId) : '/staff/monitor/data';
+                const res = await fetch(url);
+                if (!res.ok) return;
+                const data = await res.json();
+
+                roomCountLabel.textContent = data.rows.length;
+                rowsBody.innerHTML = data.rows.map(r => `
+                    <tr>
+                        <td><strong>${esc(r.roomCode)} — ${esc(r.shiftCode)}</strong><br><small class="muted">${esc(r.examDate)} ${esc(r.timeWindow)}</small></td>
+                        <td>${esc(r.subjectCode)}</td>
+                        <td>${esc(r.proctorSummary)}</td>
+                        <td><span class="${r.stationStatus === 'OPEN' ? 'badge badge-up' : 'badge'}">${esc(r.stationStatusDisplay)}</span></td>
+                        <td>${r.totalCheckedIn} / ${r.totalAssigned}</td>
+                        <td><span class="${(r.totalRedFlagged + r.totalRejected) > 0 ? 'badge badge-down' : 'badge'}">Đỏ: ${r.totalRedFlagged} | Từ chối: ${r.totalRejected}</span></td>
+                        <td>${r.recheckCount}${r.recheckRedCount > 0 ? ' <span class="badge badge-down">(' + r.recheckRedCount + ' Đỏ)</span>' : ''}</td>
+                        <td><span class="${r.incidentCount > 0 ? 'badge badge-down' : 'badge'}">${r.incidentCount}</span></td>
+                        <td>${esc(r.reportStatusDisplay)}</td>
+                    </tr>
+                `).join('');
+
+                incCountLabel.textContent = data.incidents.length;
+                incBody.innerHTML = data.incidents.map(inc => `
+                    <tr>
+                        <td>${esc(inc.roomCode)} / ${esc(inc.shiftCode)}</td>
+                        <td>${esc(inc.incidentTypeDisplay)}</td>
+                        <td><span class="${inc.severity === 'CRITICAL' || inc.severity === 'HIGH' ? 'badge badge-down' : 'badge'}">${esc(inc.severity)}</span></td>
+                        <td>${esc(inc.studentCode)}</td>
+                        <td>${esc(inc.description)}</td>
+                    </tr>
+                `).join('');
+
+                lastRefreshLabel.textContent = 'Cập nhật lúc ' + new Date().toLocaleTimeString('vi-VN');
+            } catch (_) {
+            }
+        }
+
+        document.getElementById('btnRefreshNow').addEventListener('click', pollMonitor);
+        setInterval(pollMonitor, 5000);
+    })();
+</script>
+</body>
+</html>

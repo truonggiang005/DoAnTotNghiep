@@ -1,0 +1,104 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>Quản lý Giám thị</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments :: alerts}"></div>
+
+    <div class="card">
+        <h2>Thêm giám thị mới</h2>
+        <form th:action="@{/staff/proctors/create}" method="post">
+            <div class="grid">
+                <div class="form-group">
+                    <label for="proctorCode">Mã giám thị</label>
+                    <input id="proctorCode" name="proctorCode" type="text" placeholder="VD: GV202601" required>
+                </div>
+                <div class="form-group">
+                    <label for="fullName">Họ và tên</label>
+                    <input id="fullName" name="fullName" type="text" required>
+                </div>
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input id="email" name="email" type="email" required>
+                </div>
+                <div class="form-group">
+                    <label for="phone">Số điện thoại</label>
+                    <input id="phone" name="phone" type="text">
+                </div>
+                <div class="form-group">
+                    <label for="department">Đơn vị / Bộ môn</label>
+                    <input id="department" name="department" type="text">
+                </div>
+                <div class="form-group">
+                    <label for="maxShiftsPerDay">Số ca tối đa/ngày</label>
+                    <input id="maxShiftsPerDay" name="maxShiftsPerDay" type="number" min="1" value="2" required>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Thêm giám thị</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h3>Danh sách giám thị (<span th:text="${#lists.size(proctors)}">0</span>)</h3>
+        <form th:action="@{/staff/proctors}" method="get" class="filter-bar">
+            <div class="form-group">
+                <label for="q">Tìm theo mã, họ tên hoặc đơn vị</label>
+                <input id="q" name="q" type="text" th:value="${keyword}" placeholder="Nhập từ khóa...">
+            </div>
+            <div>
+                <button type="submit" class="btn btn-primary">Tìm</button>
+                <a th:href="@{/staff/proctors}" class="btn btn-secondary">Đặt lại</a>
+            </div>
+        </form>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Mã GV</th>
+                    <th>Tài khoản</th>
+                    <th>Họ tên</th>
+                    <th>Email</th>
+                    <th>Đơn vị</th>
+                    <th>Ca tối đa/ngày</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(proctors)}">
+                    <td colspan="8" class="muted">Không có giám thị nào.</td>
+                </tr>
+                <tr th:each="p : ${proctors}">
+                    <td><strong th:text="${p.proctorCode}">GV001</strong></td>
+                    <td th:text="${p.user.username}">proctor01</td>
+                    <td th:text="${p.user.fullName}">Tên</td>
+                    <td th:text="${p.user.email}">email</td>
+                    <td th:text="${p.department}">Đơn vị</td>
+                    <td th:text="${p.maxShiftsPerDay}">2</td>
+                    <td>
+                        <span th:class="${p.active} ? 'badge badge-up' : 'badge badge-down'"
+                              th:text="${p.active} ? 'Sẵn sàng' : 'Tạm nghỉ'">Sẵn sàng</span>
+                    </td>
+                    <td>
+                        <form th:action="@{/staff/proctors/{id}/toggle(id=${p.id})}" method="post" style="margin:0;">
+                            <button type="submit" class="btn btn-secondary btn-sm"
+                                    th:text="${p.active} ? 'Tạm nghỉ' : 'Kích hoạt'">Đổi</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

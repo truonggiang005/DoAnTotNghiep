@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="manifest" th:href="@{/manifest.webmanifest}">
+    <link rel="apple-touch-icon" th:href="@{/images/icon-192.png}">
+    <title>Ca coi thi - Giám thị</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments :: alerts}"></div>
+
+    <div class="card">
+        <h2>Lịch phân công coi thi của tôi</h2>
+        <p class="muted">Giám thị cần bấm <strong>Check-in</strong> tại phòng thi trước khi mở trạm quét camera.</p>
+
+        <div th:if="${#lists.isEmpty(assignments)}" class="muted">
+            Bạn chưa được phân công vào phòng thi nào.
+        </div>
+
+        <div class="table-wrap" th:if="${!#lists.isEmpty(assignments)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Kỳ thi / Môn</th>
+                    <th>Ca &amp; Giờ thi</th>
+                    <th>Phòng</th>
+                    <th>Vai trò</th>
+                    <th>Check-in</th>
+                    <th>Trạm quét</th>
+                    <th>Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="a : ${assignments}">
+                    <td>
+                        <strong th:text="${a.roomSession.shift.exam.examCode}">HK1</strong><br>
+                        <span th:text="${a.roomSession.shift.subject.subjectCode + ' - ' + a.roomSession.shift.subject.name}">Môn</span>
+                    </td>
+                    <td th:text="${a.roomSession.shift.shiftCode + ' | ' + a.roomSession.shift.examDate + ' (' + a.roomSession.shift.startTime + '-' + a.roomSession.shift.endTime + ')'}">Ca</td>
+                    <td><strong th:text="${a.roomSession.room.roomCode}">A101</strong></td>
+                    <td th:text="${a.roleInRoom.displayName}">Giám thị 1</td>
+                    <td>
+                        <span th:class="${a.checkinStatus.name() == 'CHECKED_IN'} ? 'badge badge-up' : 'badge'"
+                              th:text="${a.checkinStatus.displayName}">Chưa</span>
+                    </td>
+                    <td><span class="badge" th:text="${a.roomSession.stationStatus.displayName}">Trạng thái</span></td>
+                    <td style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                        <form th:if="${a.checkinStatus.name() == 'ASSIGNED'}"
+                              th:action="@{/proctor/sessions/{id}/checkin(id=${a.roomSession.id})}" method="post" style="margin:0;">
+                            <button type="submit" class="btn btn-primary btn-sm">Check-in</button>
+                        </form>
+                        <form th:if="${a.checkinStatus.name() == 'CHECKED_IN' && a.roomSession.stationStatus.name() != 'OPEN'}"
+                              th:action="@{/proctor/sessions/{id}/open-station(id=${a.roomSession.id})}" method="post" style="margin:0;">
+                            <button type="submit" class="btn btn-primary btn-sm">Mở trạm quét</button>
+                        </form>
+                        <a th:if="${a.checkinStatus.name() == 'CHECKED_IN' && a.roomSession.stationStatus.name() == 'OPEN'}"
+                           th:href="@{/proctor/sessions/{id}/station(id=${a.roomSession.id})}"
+                           class="btn btn-primary btn-sm">Vào trạm quét</a>
+                        <a th:if="${a.checkinStatus.name() == 'CHECKED_IN'}"
+                           th:href="@{/proctor/sessions/{id}/recheck(id=${a.roomSession.id})}"
+                           class="btn btn-secondary btn-sm">Quét lại (Không QR)</a>
+                        <a th:if="${a.checkinStatus.name() == 'CHECKED_IN'}"
+                           th:href="@{/proctor/sessions/{id}/report(id=${a.roomSession.id})}"
+                           class="btn btn-secondary btn-sm">Biên bản phòng</a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

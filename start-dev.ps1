@@ -1,0 +1,94 @@
+$ErrorActionPreference = "Stop"
+$Root = Split-Path -Parent $MyInvocation.MyCommand.Path
+Set-Location $Root
+
+Write-Host "=== KHOI DONG HE THONG QUAN LY KY THI (1 LENH) ===" -ForegroundColor Cyan
+
+# 1. Kiem tra & bat Docker Desktop + PostgreSQL
+$dockerReady = $false
+try {
+    docker info *> $null
+    if ($LASTEXITCODE -eq 0) { $dockerReady = $true }
+} catch {}
+
+if (-not $dockerReady) {
+    $dockerExe = "$env:LOCALAPPDATA\Programs\DockerDesktop\Docker Desktop.exe"
+    if (-not (Test-Path $dockerExe)) {
+        $dockerExe = "C:\Program Files\Docker\Docker\Docker Desktop.exe"
+    }
+    if (Test-Path $dockerExe) {
+        Write-Host "[1/4] Dang bat Docker Desktop..." -ForegroundColor Yellow
+        Start-Process $dockerExe
+        for ($i = 0; $i -lt 45; $i++) {
+            Start-Sleep -Seconds 2
+            docker info *> $null
+            if ($LASTEXITCODE -eq 0) { $dockerReady = $true; break }
+        }
+    }
+}
+if (-not $dockerReady) {
+    Write-Error "Docker Desktop chua san sang. Hay mo Docker Desktop va chay lai .\start-dev.ps1."
+}
+
+Write-Host "[1/4] Dang khoi dong PostgreSQL (docker compose up -d postgres)..." -ForegroundColor Green
+docker compose up -d postgres
+
+# 2. Xac dinh IP LAN Wi-Fi truoc de gan vao SAN chung chi HTTPS (giup iPhone tin cay)
+$lanIp = (Get-NetIPAddress -AddressFamily IPv4 |
+    Where-Object { $_.IPAddress -notlike "127.*" -and $_.IPAddress -notlike "169.254.*" -and $_.InterfaceAlias -notlike "*vEthernet*" -and $_.PrefixOrigin -in @("Dhcp", "Manual") } |
+    Select-Object -First 1 -ExpandProperty IPAddress)
+
+$keystorePath = Join-Path $Root "web\src\main\resources\keystore.p12"
+$cerPath = Join-Path $Root "web\src\main\resources\exam-dev.cer"
+if (-not (Test-Path $keystorePath)) {
+    $sanExt = if ($lanIp) { "SAN=DNS:localhost,IP:127.0.0.1,IP:$lanIp" } else { "SAN=DNS:localhost,IP:127.0.0.1" }
+    Write-Host "[2/4] Dang tao chung chi HTTPS dev (keystore.p12, $sanExt)..." -ForegroundColor Green
+    keytool -genkeypair -alias exam-dev -keyalg RSA -keysize 2048 `
+        -storetype PKCS12 -keystore $keystorePath `
+        -validity 3650 -storepass examdevpass `
+        -dname "CN=ExamFaceDev,OU=ExamSystem,O=DoAn,L=Hanoi,C=VN" `
+        -ext $sanExt -ext "BC=ca:true"
+} else {
+    Write-Host "[2/4] Da co keystore.p12." -ForegroundColor Green
+}
+if (-not (Test-Path $cerPath)) {
+    keytool -exportcert -alias exam-dev -keystore $keystorePath -storepass examdevpass -file $cerPath
+}
+
+# 3. Bat Python FastAPI neu cong 8000 chua mo
+$facePortOpen = Test-NetConnection -ComputerName "127.0.0.1" -Port 8000 -InformationLevel Quiet -WarningAction SilentlyContinue
+if (-not $facePortOpen) {
+    Write-Host "[3/4] Dang khoi dong dich vu Python AI (127.0.0.1:8000)..." -ForegroundColor Green
+    $pyProc = Start-Process -FilePath "python" `
+        -ArgumentList "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", "8000" `
+        -WorkingDirectory (Join-Path $Root "face") `
+        -WindowStyle Minimized -PassThru
+    Set-Content -Path (Join-Path $Root ".face.pid") -Value $pyProc.Id
+    for ($i = 0; $i -lt 20; $i++) {
+        Start-Sleep -Seconds 1
+        if (Test-NetConnection -ComputerName "127.0.0.1" -Port 8000 -InformationLevel Quiet -WarningAction SilentlyContinue) { break }
+    }
+} else {
+    Write-Host "[3/4] Dich vu Python AI (cong 8000) da chay san." -ForegroundColor Green
+}
+
+# 4. In dia chi truy cap tren may tinh & dien thoai (PWA HTTPS)
+Write-Host ""
+Write-Host "==========================================================" -ForegroundColor Cyan
+Write-Host "  May tinh : https://localhost:8443" -ForegroundColor White
+if ($lanIp) {
+    Write-Host "  Dien thoai (PWA): https://${lanIp}:8443" -ForegroundColor Yellow
+}
+Write-Host "  Tai khoan mau: staff01 / Staff@123 | proctor01 / Proctor@123 | sv001 / Student@123" -ForegroundColor Gray
+Write-Host "  Neu dien thoai khong vao duoc, chay PowerShell Admin:" -ForegroundColor Gray
+Write-Host '  New-NetFirewallRule -DisplayName "Exam Web HTTPS 8443" -Direction Inbound -Protocol TCP -LocalPort 8443 -Action Allow' -ForegroundColor Gray
+Write-Host "==========================================================" -ForegroundColor Cyan
+Write-Host ""
+
+Write-Host "[4/4] Dang chay Spring Boot HTTPS (cong 8443)... Nhan Ctrl+C de dung." -ForegroundColor Green
+Push-Location (Join-Path $Root "web")
+try {
+    .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=https"
+} finally {
+    Pop-Location
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ExamFace</string>
+    <string name="title_activity_main">ExamFace</string>
+    <string name="package_name">com.exam.examface</string>
+    <string name="custom_url_scheme">com.exam.examface</string>
+</resources>

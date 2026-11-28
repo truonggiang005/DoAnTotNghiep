@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="manifest" th:href="@{/manifest.webmanifest}">
+    <link rel="apple-touch-icon" th:href="@{/images/icon-192.png}">
+    <title>Lịch thi &amp; Vé QR dự thi</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div class="card">
+        <h2>Lịch thi &amp; Vé QR của tôi</h2>
+        <p class="muted">
+            Mỗi ca thi có duy nhất một mã QR ký số, chỉ hiệu lực trong đúng ngày và khung giờ ca thi, vào phòng một lần.
+            Mã QR không chứa ảnh thẻ hay thông tin nhạy cảm mà chỉ liên kết với hồ sơ trên máy chủ.
+        </p>
+    </div>
+
+    <div th:if="${#lists.isEmpty(tickets)}" class="card muted">
+        Bạn chưa có lịch thi hoặc vé QR nào được phát hành.
+    </div>
+
+    <div class="grid" th:if="${!#lists.isEmpty(tickets)}">
+        <div class="card" th:each="t : ${tickets}">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+                <strong th:text="${t.roomSession.shift.subject.subjectCode + ' - ' + t.roomSession.shift.subject.name}">Môn thi</strong>
+                <span th:class="${t.status.name() == 'VERIFIED_GREEN' || t.status.name() == 'MANUAL_APPROVED'} ? 'badge badge-up' : (${t.status.name() == 'REVOKED' || t.status.name() == 'MANUAL_REJECTED' || t.status.name() == 'FLAGGED_RED'} ? 'badge badge-down' : 'badge')"
+                      th:text="${t.status.displayName}">ISSUED</span>
+            </div>
+
+            <p class="muted" style="font-size:0.9rem;">
+                Kỳ thi: <strong th:text="${t.roomSession.shift.exam.name}">HK1</strong><br>
+                Ngày thi: <strong th:text="${t.roomSession.shift.examDate}">2026-12-05</strong> |
+                Giờ thi: <strong th:text="${t.roomSession.shift.startTime + ' - ' + t.roomSession.shift.endTime}">08:00 - 09:30</strong><br>
+                Mở check-in trước <span th:text="${t.roomSession.shift.checkinOpenMinutesBefore}">30</span> phút<br>
+                Phòng thi: <strong th:text="${t.roomSession.room.roomCode}">A101</strong> |
+                Số báo danh / Ghế: <strong th:text="${t.seatNumber}">S01</strong>
+            </p>
+
+            <div th:if="${!t.status.terminalLocked}" style="text-align:center;margin-top:0.75rem;">
+                <img th:src="@{/student/tickets/{id}/qr.png(id=${t.id})}" alt="Vé QR dự thi"
+                     style="width:210px;height:210px;border:1px solid #cbd5e1;border-radius:8px;padding:6px;background:#fff;">
+                <div class="muted" style="font-size:0.72rem;word-break:break-all;margin-top:0.4rem;"
+                     th:text="${qrPayloads[t.id]}">EX1|uuid|sig</div>
+            </div>
+
+            <div th:if="${t.status.name() == 'REVOKED'}" class="alert alert-danger" style="margin-top:0.6rem;margin-bottom:0;">
+                Vé này đã bị hủy (<span th:text="${t.revokedReason}">Đổi phòng/ca</span>). Vui lòng dùng vé mới.
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

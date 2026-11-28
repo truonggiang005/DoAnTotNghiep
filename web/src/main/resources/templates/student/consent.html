@@ -1,0 +1,47 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>Đồng ý dùng dữ liệu khuôn mặt</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments :: alerts}"></div>
+
+    <div class="card">
+        <h2>Cam kết đồng ý sử dụng dữ liệu khuôn mặt (<span th:text="${consentVersion}">v1.0</span>)</h2>
+        <ul>
+            <li><strong>Mục đích:</strong> Chỉ dùng để so khớp khuôn mặt 1:1 khi điểm danh và kiểm tra lại trong phòng thi nhằm phòng chống thi hộ.</li>
+            <li><strong>Bảo mật &amp; Lưu trữ:</strong> Ảnh thẻ và vector khuôn mặt được mã hóa AES-256-GCM trên máy chủ; ảnh chụp tại cổng phòng thi không lưu trên điện thoại giám thị.</li>
+            <li><strong>Quyền lợi &amp; Hạn xóa:</strong> Dữ liệu tự động hết hạn theo thời gian bạn lựa chọn (tối đa <span th:text="${maxRetentionDays}">365</span> ngày). Bạn có quyền rút lại đồng ý bất kỳ lúc nào; khi rút lại, ảnh và đặc trưng khuôn mặt sẽ bị xóa ngay lập tức.</li>
+        </ul>
+
+        <div th:if="${activeConsent != null}" class="alert alert-success">
+            Bạn đang bật đồng ý (phiên bản <strong th:text="${activeConsent.consentVersion}">v1.0</strong>).
+            Thời hạn xóa tự động: <strong th:text="${activeConsent.retentionExpiresAt}">2026</strong>.
+        </div>
+        <div th:if="${activeConsent == null}" class="alert alert-warn">
+            Bạn chưa có bản đồng ý hiệu lực. Hệ thống không cho phép tải ảnh thẻ cho đến khi bạn đồng ý.
+        </div>
+
+        <form th:if="${activeConsent == null}" th:action="@{/student/consent/agree}" method="post">
+            <div class="form-group" style="max-width:320px;">
+                <label for="retentionDays">Thời hạn lưu trữ dữ liệu mặt (ngày)</label>
+                <input id="retentionDays" name="retentionDays" type="number" min="1"
+                       th:max="${maxRetentionDays}" th:value="${defaultRetentionDays}" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Tôi đồng ý sử dụng dữ liệu khuôn mặt</button>
+        </form>
+
+        <form th:if="${activeConsent != null}" th:action="@{/student/consent/revoke}" method="post" style="margin-top:0.75rem;">
+            <button type="submit" class="btn btn-danger" data-confirm="Rút đồng ý sẽ xóa vĩnh viễn ảnh thẻ và dữ liệu khuôn mặt đã mã hóa. Tiếp tục?">Rút lại đồng ý &amp; Xóa dữ liệu khuôn mặt</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>

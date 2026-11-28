@@ -1,0 +1,291 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    <title>Quét lại giữa/cuối ca (Không QR) &amp; Sự cố</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments :: alerts}"></div>
+
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+            <div>
+                <h2 style="margin-bottom:0.2rem;"
+                    th:text="${'Quét lại trong phòng (Không QR) — Phòng ' + roomSession.room.roomCode + ' (' + roomSession.shift.shiftCode + ')'}">Phòng</h2>
+                <p class="muted" style="margin:0;"
+                   th:text="${roomSession.shift.subject.subjectCode + ' - ' + roomSession.shift.subject.name + ' | Trạng thái trạm: ' + roomSession.stationStatus.displayName}">Môn</p>
+            </div>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                <a class="btn btn-secondary btn-sm" th:href="@{/proctor/sessions/{id}/station(id=${roomSession.id})}">Về trạm quét</a>
+                <a class="btn btn-primary btn-sm" th:href="@{/proctor/sessions/{id}/report(id=${roomSession.id})}">Biên bản phòng</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h3>1. Tạo danh sách quét lại (Không dùng QR)</h3>
+            <p class="muted" style="font-size:0.85rem;">
+                Chọn sinh viên đã vào phòng từ danh sách (bỏ qua bước quét QR để tiết kiệm thời gian và tránh làm gián đoạn thi).
+            </p>
+
+            <form th:action="@{/proctor/sessions/{id}/recheck/random(id=${roomSession.id})}" method="post"
+                  style="display:flex;gap:0.5rem;align-items:end;margin-bottom:1rem;flex-wrap:wrap;">
+                <div>
+                    <label>Số lượng chọn ngẫu nhiên</label>
+                    <input type="number" name="count" min="1" max="10" value="2" style="width:110px;">
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">Chọn ngẫu nhiên giữa/cuối ca</button>
+            </form>
+
+            <hr style="border:none;border-top:1px solid #e2e8f0;margin:0.85rem 0;">
+
+            <form th:action="@{/proctor/sessions/{id}/recheck/suspicious(id=${roomSession.id})}" method="post">
+                <label>Đánh dấu thí sinh nghi ngờ (thủ công)</label>
+                <select name="ticketId" required style="margin-bottom:0.5rem;">
+                    <option value="">-- Chọn sinh viên đã vào phòng --</option>
+                    <option th:each="t : ${eligibleTickets}" th:value="${t.id}"
+                            th:text="${t.student.studentCode + ' - ' + t.student.user.fullName + ' (Ghế ' + t.seatNumber + ')'}">SV</option>
+                </select>
+                <label>Lý do nghi ngờ</label>
+                <input type="text" name="reason" required placeholder="VD: Thí sinh đội mũ / đổi vị trí / nghi vấn khuôn mặt..." style="margin-bottom:0.5rem;">
+                <button type="submit" class="btn btn-secondary btn-sm">Đánh dấu cần quét lại</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3>2. Camera quét lại khuôn mặt trực tiếp</h3>
+            <div id="recheckResultBox" class="alert alert-warn">
+                <strong>Chọn một sinh viên trong bảng "Danh sách chờ quét lại" bên dưới rồi bấm Chụp &amp; Đối chiếu.</strong>
+            </div>
+
+            <div style="margin-bottom:0.5rem;">
+                Đang chọn: <strong id="selectedRecheckLabel">Chưa chọn lượt quét lại nào</strong>
+            </div>
+
+            <div style="position:relative;background:#0f172a;border-radius:10px;overflow:hidden;margin-bottom:0.65rem;">
+                <video id="recheckVideo" playsinline autoplay muted style="width:100%;max-height:280px;display:block;object-fit:cover;"></video>
+            </div>
+
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.65rem;">
+                <button type="button" id="btnStartCam" class="btn btn-secondary btn-sm">Bật camera</button>
+                <button type="button" id="btnVerifyRecheck" class="btn btn-primary btn-sm" disabled>Chụp &amp; Xác thực lại (Không QR)</button>
+            </div>
+
+            <details>
+                <summary class="muted" style="cursor:pointer;">Hoặc tải ảnh chụp nhanh (fallback khi máy không có webcam)</summary>
+                <div style="display:flex;gap:0.4rem;margin-top:0.5rem;align-items:center;">
+                    <input type="file" id="fallbackFileInput" accept="image/*" capture="user">
+                    <button type="button" id="btnVerifyFile" class="btn btn-secondary btn-sm" disabled>Gửi ảnh đối chiếu</button>
+                </div>
+            </details>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Danh sách yêu cầu quét lại (<span th:text="${#lists.size(recheckTasks)}">0</span>)</h3>
+        <div th:if="${#lists.isEmpty(recheckTasks)}" class="muted">Chưa có yêu cầu quét lại nào trong phòng này.</div>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(recheckTasks)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Thí sinh</th>
+                    <th>Loại yêu cầu</th>
+                    <th>Ghi chú</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="rt : ${recheckTasks}">
+                    <td th:text="${rt.id}">1</td>
+                    <td>
+                        <strong th:text="${rt.ticket.student.studentCode}">SV</strong>
+                        - <span th:text="${rt.ticket.student.user.fullName}">Tên</span>
+                        <span class="muted" th:text="${' (Ghế ' + rt.ticket.seatNumber + ')'}"></span>
+                    </td>
+                    <td th:text="${rt.triggerType.displayName}">Loại</td>
+                    <td th:text="${rt.note}">Ghi chú</td>
+                    <td>
+                        <span th:class="${rt.status.name() == 'COMPLETED_GREEN'} ? 'badge badge-up' : (${rt.status.name() == 'COMPLETED_RED'} ? 'badge badge-down' : 'badge')"
+                              th:text="${rt.status.displayName}">PENDING</span>
+                    </td>
+                    <td style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                        <button th:if="${rt.status.name() == 'PENDING'}"
+                                type="button"
+                                class="btn btn-primary btn-sm btn-select-recheck"
+                                th:attr="data-task-id=${rt.id},data-label=${rt.ticket.student.studentCode + ' - ' + rt.ticket.student.user.fullName + ' (Ghế ' + rt.ticket.seatNumber + ')'}">
+                            Chọn quét lại
+                        </button>
+                        <form th:if="${rt.status.name() == 'PENDING'}"
+                              th:action="@{/proctor/sessions/{rsId}/recheck/{taskId}/skip(rsId=${roomSession.id},taskId=${rt.id})}"
+                              method="post" style="margin:0;">
+                            <input type="hidden" name="reason" value="Thí sinh đã nộp bài rời phòng">
+                            <button type="submit" class="btn btn-secondary btn-sm">Bỏ qua</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h3>Ghi nhận sự cố phòng thi</h3>
+            <form th:action="@{/proctor/sessions/{id}/incidents(id=${roomSession.id})}" method="post">
+                <input type="hidden" name="back" value="recheck">
+                <label>Loại sự cố</label>
+                <select name="incidentType" required style="margin-bottom:0.5rem;">
+                    <option th:each="t : ${incidentTypes}" th:value="${t.name()}" th:text="${t.displayName}">Loại</option>
+                </select>
+                <label>Mức độ</label>
+                <select name="severity" required style="margin-bottom:0.5rem;">
+                    <option th:each="s : ${severities}" th:value="${s.name()}" th:text="${s.name()}">MEDIUM</option>
+                </select>
+                <label>Thí sinh liên quan (tùy chọn)</label>
+                <select name="ticketId" style="margin-bottom:0.5rem;">
+                    <option value="">-- Sự cố chung cả phòng --</option>
+                    <option th:each="t : ${tickets}" th:value="${t.id}"
+                            th:text="${t.student.studentCode + ' - ' + t.student.user.fullName}">SV</option>
+                </select>
+                <label>Mô tả sự cố</label>
+                <textarea name="description" rows="2" required placeholder="Mô tả chi tiết tình huống xảy ra..." style="margin-bottom:0.5rem;"></textarea>
+                <label>Hướng xử lý tại chỗ</label>
+                <input type="text" name="actionTaken" placeholder="VD: Lập biên bản, giữ giấy tờ, báo khảo thí..." style="margin-bottom:0.5rem;">
+                <button type="submit" class="btn btn-danger btn-sm">Lưu sự cố</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3>Sự cố đã ghi nhận trong phòng (<span th:text="${#lists.size(incidents)}">0</span>)</h3>
+            <div th:if="${#lists.isEmpty(incidents)}" class="muted">Chưa có sự cố nào được ghi nhận.</div>
+            <div class="table-wrap" th:if="${!#lists.isEmpty(incidents)}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Loại</th>
+                        <th>Mức độ</th>
+                        <th>Mô tả</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="inc : ${incidents}">
+                        <td th:text="${inc.incidentType.displayName}">Loại</td>
+                        <td><span class="badge" th:text="${inc.severity.name()}">HIGH</span></td>
+                        <td th:text="${inc.description}">Mô tả</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script th:inline="javascript">
+    (() => {
+        const roomSessionId = [[${roomSession.id}]];
+        const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+        const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
+        const video = document.getElementById('recheckVideo');
+        const btnStartCam = document.getElementById('btnStartCam');
+        const btnVerifyRecheck = document.getElementById('btnVerifyRecheck');
+        const btnVerifyFile = document.getElementById('btnVerifyFile');
+        const fallbackFileInput = document.getElementById('fallbackFileInput');
+        const selectedLabel = document.getElementById('selectedRecheckLabel');
+        const resultBox = document.getElementById('recheckResultBox');
+
+        let activeTaskId = null;
+        let stream = null;
+
+        function setResult(typeClass, html) {
+            resultBox.className = 'alert ' + typeClass;
+            resultBox.innerHTML = html;
+        }
+
+        function updateButtons() {
+            btnVerifyRecheck.disabled = !(activeTaskId && stream);
+            btnVerifyFile.disabled = !(activeTaskId && fallbackFileInput.files && fallbackFileInput.files.length > 0);
+        }
+
+        document.querySelectorAll('.btn-select-recheck').forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeTaskId = btn.dataset.taskId;
+                selectedLabel.textContent = '#' + activeTaskId + ' — ' + btn.dataset.label;
+                setResult('alert-warn', '<strong>Đã chọn lượt quét lại #' + activeTaskId + '.</strong> Đưa camera tới trước mặt thí sinh (không cần quét QR) và bấm Chụp.');
+                updateButtons();
+            });
+        });
+
+        fallbackFileInput.addEventListener('change', updateButtons);
+
+        btnStartCam.addEventListener('click', async () => {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+                video.srcObject = stream;
+                setResult('alert-warn', '<strong>Camera đã bật.</strong> Chọn sinh viên ở bảng dưới và chụp đối chiếu trực tiếp (không cần QR).');
+                updateButtons();
+            } catch (err) {
+                setResult('alert-danger', '<strong>Không bật được camera:</strong> ' + err.message);
+            }
+        });
+
+        async function postRecheckBlob(blob, filename) {
+            if (!activeTaskId) return;
+            btnVerifyRecheck.disabled = true;
+            btnVerifyFile.disabled = true;
+            const form = new FormData();
+            form.append('roomSessionId', String(roomSessionId));
+            form.append('taskId', String(activeTaskId));
+            form.append('file', blob, filename);
+
+            const headers = {};
+            if (csrfToken && csrfHeader) headers[csrfHeader] = csrfToken;
+
+            try {
+                const res = await fetch('/api/station/recheck-verify', { method: 'POST', headers, body: form });
+                const data = await res.json();
+                if (data.ok) {
+                    setResult('alert-success', '<strong>ĐẠT:</strong> ' + data.message + ' (Sim=' + (data.similarity ?? '-') + ', Live=' + (data.livenessScore ?? '-') + ')');
+                    setTimeout(() => window.location.reload(), 1300);
+                } else if (data.decision === 'RED') {
+                    setResult('alert-danger', '<strong>CẢNH BÁO ĐỎ:</strong> ' + data.message + ' (Sim=' + (data.similarity ?? '-') + ', Live=' + (data.livenessScore ?? '-') + ')');
+                    setTimeout(() => window.location.reload(), 1800);
+                } else {
+                    setResult('alert-warn', '<strong>Chưa hoàn tất:</strong> ' + (data.message || 'Thử lại'));
+                }
+            } catch (err) {
+                setResult('alert-danger', '<strong>Lỗi kết nối:</strong> ' + err.message);
+            } finally {
+                updateButtons();
+            }
+        }
+
+        btnVerifyRecheck.addEventListener('click', () => {
+            if (!stream || !video.videoWidth) return;
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            canvas.toBlob(blob => {
+                if (blob) postRecheckBlob(blob, 'recheck.jpg');
+            }, 'image/jpeg', 0.90);
+        });
+
+        btnVerifyFile.addEventListener('click', () => {
+            const file = fallbackFileInput.files?.[0];
+            if (file) postRecheckBlob(file, file.name || 'recheck.jpg');
+        });
+    })();
+</script>
+</body>
+</html>

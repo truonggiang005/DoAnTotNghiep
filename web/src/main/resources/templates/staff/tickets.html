@@ -1,0 +1,206 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>Quản lý Phòng-Ca &amp; Vé QR ký số</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments :: alerts}"></div>
+
+    <div class="card">
+        <h2>Quản lý Vé QR ký số</h2>
+        <form th:action="@{/staff/tickets}" method="get" class="filter-bar">
+            <div class="form-group">
+                <label for="examId">Chọn kỳ thi</label>
+                <select id="examId" name="examId" onchange="this.form.submit()">
+                    <option value="" th:if="${#lists.isEmpty(exams)}">-- Chưa có kỳ thi --</option>
+                    <option th:each="ex : ${exams}" th:value="${ex.id}"
+                            th:selected="${selectedExamId != null && selectedExamId == ex.id}"
+                            th:text="${ex.examCode + ' - ' + ex.name}"></option>
+                </select>
+            </div>
+        </form>
+    </div>
+
+    <div th:if="${selectedExamId != null}" class="grid">
+        <div class="card">
+            <h3>1. Mở phòng thi trong ca</h3>
+            <div th:if="${#lists.isEmpty(shifts) || #lists.isEmpty(rooms)}" class="alert alert-warn">
+                Cần có ít nhất 1 ca thi và 1 phòng thi. <a th:href="@{/staff/exams/{id}(id=${selectedExamId})}">Thêm ca thi</a> | <a th:href="@{/staff/rooms}">Thêm phòng</a>
+            </div>
+            <form th:if="${!#lists.isEmpty(shifts) && !#lists.isEmpty(rooms)}" th:action="@{/staff/tickets/room-sessions/create}" method="post">
+                <input type="hidden" name="examId" th:value="${selectedExamId}">
+                <div class="form-group">
+                    <label for="shiftId">Ca thi</label>
+                    <select id="shiftId" name="shiftId" required>
+                        <option th:each="sh : ${shifts}" th:value="${sh.id}"
+                                th:text="${sh.shiftCode + ' | ' + sh.subject.subjectCode + ' (' + sh.examDate + ' ' + sh.startTime + '-' + sh.endTime + ')'}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="roomId">Phòng thi</label>
+                    <select id="roomId" name="roomId" required>
+                        <option th:each="r : ${rooms}" th:if="${r.active}" th:value="${r.id}"
+                                th:text="${r.roomCode + ' (Sức chứa: ' + r.capacity + ')'}"></option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Tạo / Chọn phòng-ca</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3>2. Cấp vé QR cho sinh viên</h3>
+            <div th:if="${#lists.isEmpty(registrations) || #lists.isEmpty(roomSessions)}" class="alert alert-warn">
+                Cần có sinh viên đăng ký và phòng-ca thi trước khi phát hành vé. <a th:href="@{/staff/exams/{id}(id=${selectedExamId})}">Đăng ký sinh viên tại đây</a>
+            </div>
+            <form th:if="${!#lists.isEmpty(registrations) && !#lists.isEmpty(roomSessions)}" th:action="@{/staff/tickets/issue}" method="post">
+                <input type="hidden" name="examId" th:value="${selectedExamId}">
+                <div class="form-group">
+                    <label for="registrationId">Sinh viên đăng ký</label>
+                    <select id="registrationId" name="registrationId" required>
+                        <option th:each="reg : ${registrations}" th:value="${reg.id}"
+                                th:text="${reg.student.studentCode + ' - ' + reg.student.user.fullName + ' | ' + reg.subject.subjectCode + ' [' + reg.status + ']'}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="roomSessionId">Phòng &amp; Ca thi</label>
+                    <select id="roomSessionId" name="roomSessionId" required>
+                        <option th:each="rs : ${roomSessions}" th:value="${rs.id}"
+                                th:text="${rs.room.roomCode + ' - ' + rs.shift.shiftCode + ' (' + rs.shift.subject.subjectCode + ', ' + rs.shift.examDate + ')'}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="seatNumber">Số ghế / SBD (để trống tự đánh số)</label>
+                    <input id="seatNumber" name="seatNumber" type="text" placeholder="VD: S01">
+                </div>
+                <button type="submit" class="btn btn-primary">Phát hành vé QR</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3>3. Phân công nhanh Giám thị vào phòng-ca</h3>
+            <div th:if="${#lists.isEmpty(roomSessions) || #lists.isEmpty(proctors)}" class="alert alert-warn">
+                Cần mở phòng-ca thi và có giám thị hoạt động trước khi phân công.
+            </div>
+            <form th:if="${!#lists.isEmpty(roomSessions) && !#lists.isEmpty(proctors)}" th:action="@{/staff/tickets/assignments/create}" method="post">
+                <input type="hidden" name="examId" th:value="${selectedExamId}">
+                <div class="form-group">
+                    <label for="assignSessionId">Phòng &amp; Ca thi</label>
+                    <select id="assignSessionId" name="roomSessionId" required>
+                        <option th:each="rs : ${roomSessions}" th:value="${rs.id}"
+                                th:text="${rs.room.roomCode + ' - ' + rs.shift.shiftCode + ' (' + rs.shift.examDate + ')'}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="proctorId">Giám thị</label>
+                    <select id="proctorId" name="proctorId" required>
+                        <option th:each="p : ${proctors}" th:if="${p.active}" th:value="${p.id}"
+                                th:text="${p.proctorCode + ' - ' + p.user.fullName}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="roleInRoom">Vai trò trong phòng</label>
+                    <select id="roleInRoom" name="roleInRoom">
+                        <option th:each="r : ${proctorRoles}" th:value="${r}" th:text="${r.displayName}"></option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-secondary">Phân công giám thị</button>
+            </form>
+            <div th:if="${!#lists.isEmpty(assignments)}" style="margin-top:0.65rem;font-size:0.85rem;">
+                <strong>Đã phân công:</strong>
+                <ul style="margin:0.35rem 0;padding-left:1.2rem;">
+                    <li th:each="a : ${assignments}"
+                        th:text="${a.roomSession.room.roomCode + ' (' + a.roomSession.shift.shiftCode + '): ' + a.proctor.proctorCode + ' - ' + a.proctor.user.fullName + ' [' + a.checkinStatus.displayName + ']'}"></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Kiểm tra nhanh chữ ký &amp; hiệu lực vé QR</h3>
+        <form th:action="@{/staff/tickets/verify-preview}" method="post" class="filter-bar">
+            <input type="hidden" name="examId" th:value="${selectedExamId}">
+            <div class="form-group">
+                <label for="qrPayload">Chuỗi QR (EX1|uuid|hmac)</label>
+                <input id="qrPayload" name="qrPayload" type="text" placeholder="Dán chuỗi QR để kiểm tra..." required>
+            </div>
+            <div>
+                <button type="submit" class="btn btn-secondary">Kiểm tra QR</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="card">
+        <h3>Danh sách vé QR (<span th:text="${#lists.size(tickets)}">0</span>)</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Sinh viên</th>
+                    <th>Môn / Ca / Phòng</th>
+                    <th>SBD</th>
+                    <th>Trạng thái</th>
+                    <th>Đổi phòng / Đổi ca (Hủy cũ cấp mới)</th>
+                    <th>Thu hồi</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(tickets)}">
+                    <td colspan="7" class="muted">Chưa có vé nào được phát hành.</td>
+                </tr>
+                <tr th:each="t : ${tickets}">
+                    <td th:text="${t.id}">1</td>
+                    <td>
+                        <strong th:text="${t.student.studentCode}">SV001</strong><br>
+                        <span class="muted" th:text="${t.student.user.fullName}">Tên</span>
+                    </td>
+                    <td>
+                        <strong th:text="${t.roomSession.shift.subject.subjectCode + ' - ' + t.roomSession.room.roomCode}">INT</strong><br>
+                        <span class="muted" th:text="${t.roomSession.shift.shiftCode + ' (' + t.roomSession.shift.examDate + ' ' + t.roomSession.shift.startTime + '-' + t.roomSession.shift.endTime + ')'}">Ca</span>
+                    </td>
+                    <td th:text="${t.seatNumber}">S01</td>
+                    <td>
+                        <span th:class="${t.status.name() == 'VERIFIED_GREEN' || t.status.name() == 'MANUAL_APPROVED'} ? 'badge badge-up' : (${t.status.name() == 'REVOKED' || t.status.name() == 'MANUAL_REJECTED' || t.status.name() == 'FLAGGED_RED'} ? 'badge badge-down' : 'badge')"
+                              th:text="${t.status.displayName}">ISSUED</span>
+                        <div class="muted" style="font-size:0.75rem;" th:if="${t.revokedReason != null}" th:text="${t.revokedReason}">Lý do</div>
+                    </td>
+                    <td>
+                        <form th:if="${!t.status.terminalLocked && #lists.size(roomSessions) > 1}" th:action="@{/staff/tickets/{id}/reassign(id=${t.id})}" method="post"
+                              style="display:flex;flex-direction:column;gap:0.35rem;margin:0;min-width:210px;">
+                            <input type="hidden" name="examId" th:value="${selectedExamId}">
+                            <select name="newRoomSessionId" style="padding:0.3rem;font-size:0.82rem;" required>
+                                <option value="">-- Chọn phòng/ca khác --</option>
+                                <option th:each="rs : ${roomSessions}"
+                                        th:if="${rs.id != t.roomSession.id && rs.shift.subject.id == t.registration.subject.id}"
+                                        th:value="${rs.id}"
+                                        th:text="${rs.room.roomCode + ' - ' + rs.shift.shiftCode + ' (' + rs.shift.examDate + ')'}"></option>
+                            </select>
+                            <div style="display:flex;gap:0.3rem;">
+                                <input name="reason" type="text" placeholder="Lý do đổi..." style="padding:0.3rem;font-size:0.8rem;">
+                                <button type="submit" class="btn btn-primary btn-sm">Đổi</button>
+                            </div>
+                        </form>
+                        <span th:if="${!t.status.terminalLocked && #lists.size(roomSessions) <= 1}" class="muted">Cần thêm phòng-ca khác cùng môn để đổi</span>
+                        <span th:if="${t.status.terminalLocked}" class="muted">—</span>
+                    </td>
+                    <td>
+                        <form th:if="${!t.status.terminalLocked}" th:action="@{/staff/tickets/{id}/revoke(id=${t.id})}" method="post" style="margin:0;">
+                            <input type="hidden" name="examId" th:value="${selectedExamId}">
+                            <button type="submit" class="btn btn-danger btn-sm">Thu hồi</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

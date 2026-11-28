@@ -1,0 +1,92 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>So khớp khuôn mặt 1:1 &amp; Ngưỡng FAR/FRR</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments :: alerts}"></div>
+
+    <div class="grid">
+        <div class="card">
+            <h2>Cấu hình ngưỡng Xanh / Vàng / Đỏ</h2>
+            <ul>
+                <li><strong>Mô hình phát hiện mặt:</strong> OpenCV Zoo YuNet (MIT)</li>
+                <li><strong>Mô hình trích xuất vector 128-D:</strong> OpenCV Zoo SFace (Apache-2.0)</li>
+                <li><strong>Mô hình chống giả mạo (B8):</strong>
+                    <span th:class="${faceHealth.antiSpoofLoaded} ? 'badge badge-up' : 'badge'"
+                          th:text="${faceHealth.antiSpoofLoaded ? 'MobileNetV3-Small đã nạp' : 'Chưa nạp checkpoint đã huấn luyện'}">Trạng thái</span>
+                </li>
+                <li><strong>Ngưỡng Xanh (<code>similarity &ge;</code>):</strong> <strong th:text="${thresholdGreen}">0.42</strong></li>
+                <li><strong>Vùng Vàng (thử lại 1 lần):</strong> <strong th:text="${thresholdYellow + ' .. ' + thresholdGreen}">0.32 .. 0.42</strong></li>
+                <li><strong>Ngưỡng chống giả mạo (<code>liveness &ge;</code>):</strong> <strong th:text="${thresholdLiveness}">0.50</strong>
+                    (<span th:text="${requireLiveness ? 'Bắt buộc' : 'Kiểm tra khi model đã nạp'}">mode</span>)</li>
+                <li><strong>Mô hình chất lượng ảnh (B9):</strong>
+                    <span th:class="${faceHealth.imageQualityLoaded} ? 'badge badge-up' : 'badge'"
+                          th:text="${faceHealth.imageQualityLoaded ? 'MobileNetV3-Small đã nạp' : 'OpenCV + YuNet cơ bản'}">Trạng thái</span>
+                    — Ngưỡng đạt: <strong th:text="${minPhotoQuality}">0.50</strong>
+                </li>
+            </ul>
+            <p class="muted" style="font-size:0.82rem;">
+                Đo FAR/FRR (B5): <code>python train.py --task eval-far-frr --data-dir &lt;thu_muc_nguoi&gt; --target-far 0.01 --output report.json</code><br>
+                Chống giả mạo (B8): <code>python train.py --task anti-spoof --manifest manifest_spoof.csv --test-devices &lt;may_test&gt; --output anti_spoof_report.json</code><br>
+                Chất lượng ảnh (B9): <code>python train.py --task quality --manifest manifest_quality.csv --test-devices &lt;may_test&gt; --output quality_report.json</code>
+            </p>
+        </div>
+
+        <div class="card">
+            <h2>Kiểm thử so khớp 1:1</h2>
+            <p class="muted">Ảnh thử nghiệm được xử lý trong RAM và không lưu lại trên đĩa.</p>
+
+            <div th:if="${#lists.isEmpty(readyProfiles)}" class="alert alert-warn">
+                Chưa có sinh viên nào có ảnh thẻ đã duyệt kèm vector đặc trưng. Hãy duyệt ảnh khi dịch vụ Python đang bật (hoặc nhấn "Trích xuất đặc trưng").
+            </div>
+
+            <form th:if="${!#lists.isEmpty(readyProfiles)}" th:action="@{/staff/face-matching/test}" method="post" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label for="studentId">Chọn sinh viên đối chiếu</label>
+                    <select id="studentId" name="studentId" required>
+                        <option th:each="p : ${readyProfiles}" th:value="${p.student.id}"
+                                th:selected="${selectedStudentId != null && selectedStudentId == p.student.id}"
+                                th:text="${p.student.studentCode + ' - ' + p.student.user.fullName + ' (' + p.modelVersion + ')'}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="file">Ảnh chụp thử (JPG / PNG)</label>
+                    <input id="file" name="file" type="file" accept="image/jpeg,image/png" required>
+                </div>
+                <div class="form-group">
+                    <label for="retryCount">Lần thử giả lập</label>
+                    <select id="retryCount" name="retryCount">
+                        <option value="0" th:selected="${retryCount == null || retryCount == 0}">Lần 1 (cho phép Vàng thử lại)</option>
+                        <option value="1" th:selected="${retryCount != null && retryCount == 1}">Lần 2 (đã thử lại trước đó)</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Chạy so khớp 1:1</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card" th:if="${outcome != null}">
+        <h3>Kết quả quyết định nghiệp vụ</h3>
+        <div th:class="${outcome.decision.name() == 'GREEN'} ? 'alert alert-success' : (${outcome.decision.name() == 'YELLOW'} ? 'alert alert-warn' : 'alert alert-danger')">
+            Quyết định: <strong th:text="${outcome.decision}">GREEN</strong> |
+            Mã lý do: <strong th:text="${outcome.reasonCode}">MATCH_OK</strong><br>
+            <span th:text="${outcome.message}">Chi tiết</span>
+        </div>
+        <p class="muted">
+            Độ tương đồng cosine: <strong th:text="${outcome.similarity != null ? outcome.similarity : 'N/A'}">0.0</strong> |
+            Chỉ số thật (Liveness): <strong th:text="${outcome.livenessScore != null ? outcome.livenessScore : 'Chưa nạp model B8'}">N/A</strong> |
+            Chất lượng frame: <strong th:text="${outcome.qualityScore != null ? outcome.qualityScore : 'N/A'}">0.0</strong> |
+            Độ trễ AI: <strong th:text="${outcome.latencyMs + ' ms'}">0 ms</strong>
+        </p>
+    </div>
+</main>
+</body>
+</html>

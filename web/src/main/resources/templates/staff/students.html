@@ -1,0 +1,110 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>Quản lý Sinh viên</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments :: alerts}"></div>
+
+    <div class="card">
+        <h2>Thêm sinh viên mới</h2>
+        <p class="muted">Tài khoản đăng nhập mặc định dùng mã sinh viên (chữ thường), mật khẩu mặc định được băm BCrypt.</p>
+        <form th:action="@{/staff/students/create}" method="post">
+            <div class="grid">
+                <div class="form-group">
+                    <label for="studentCode">Mã sinh viên (MSSV)</label>
+                    <input id="studentCode" name="studentCode" type="text" placeholder="VD: SV202601" required>
+                </div>
+                <div class="form-group">
+                    <label for="fullName">Họ và tên</label>
+                    <input id="fullName" name="fullName" type="text" required>
+                </div>
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input id="email" name="email" type="email" required>
+                </div>
+                <div class="form-group">
+                    <label for="phone">Số điện thoại</label>
+                    <input id="phone" name="phone" type="text">
+                </div>
+                <div class="form-group">
+                    <label for="className">Lớp</label>
+                    <input id="className" name="className" type="text" placeholder="VD: D22CNTT01">
+                </div>
+                <div class="form-group">
+                    <label for="faculty">Khoa</label>
+                    <input id="faculty" name="faculty" type="text">
+                </div>
+                <div class="form-group">
+                    <label for="dob">Ngày sinh</label>
+                    <input id="dob" name="dob" type="date">
+                </div>
+                <div class="form-group">
+                    <label for="idCardNumber">Số CCCD</label>
+                    <input id="idCardNumber" name="idCardNumber" type="text">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Thêm sinh viên</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h3>Danh sách sinh viên (<span th:text="${#lists.size(students)}">0</span>)</h3>
+        <form th:action="@{/staff/students}" method="get" class="filter-bar">
+            <div class="form-group">
+                <label for="q">Tìm theo MSSV, họ tên hoặc lớp</label>
+                <input id="q" name="q" type="text" th:value="${keyword}" placeholder="Nhập từ khóa...">
+            </div>
+            <div>
+                <button type="submit" class="btn btn-primary">Tìm</button>
+                <a th:href="@{/staff/students}" class="btn btn-secondary">Đặt lại</a>
+            </div>
+        </form>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>MSSV</th>
+                    <th>Tài khoản</th>
+                    <th>Họ tên</th>
+                    <th>Email</th>
+                    <th>Lớp / Khoa</th>
+                    <th>Lối không dùng mặt</th>
+                    <th>Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(students)}">
+                    <td colspan="7" class="muted">Không có sinh viên nào.</td>
+                </tr>
+                <tr th:each="st : ${students}">
+                    <td><strong th:text="${st.studentCode}">SV001</strong></td>
+                    <td th:text="${st.user.username}">sv001</td>
+                    <td th:text="${st.user.fullName}">Tên</td>
+                    <td th:text="${st.user.email}">email</td>
+                    <td th:text="${(st.className != null ? st.className : '-') + ' / ' + (st.faculty != null ? st.faculty : '-')}">Lớp</td>
+                    <td>
+                        <span th:class="${st.noFaceBypassAllowed} ? 'badge badge-up' : 'badge'"
+                              th:text="${st.noFaceBypassAllowed} ? 'Được phép' : 'Không'">Không</span>
+                    </td>
+                    <td>
+                        <form th:action="@{/staff/students/{id}/toggle-bypass(id=${st.id})}" method="post" style="margin:0;">
+                            <button type="submit" class="btn btn-secondary btn-sm">Bật/Tắt lối đặc biệt</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

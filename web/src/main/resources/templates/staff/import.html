@@ -1,0 +1,66 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>Nhập dữ liệu Excel (.xlsx)</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments :: alerts}"></div>
+
+    <div class="grid">
+        <div class="card">
+            <h2>Tải file Excel mẫu (.xlsx)</h2>
+            <p class="muted">Sử dụng đúng tên cột tiêu đề ở dòng 1 để hệ thống đọc dữ liệu chính xác.</p>
+            <div style="display:flex;flex-direction:column;gap:0.65rem;">
+                <div th:each="t : ${importTypes}" style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;border-bottom:1px solid #e2e8f0;padding-bottom:0.5rem;">
+                    <div>
+                        <strong th:text="${t.displayName}">Loại</strong>
+                        <div class="muted" style="font-size:0.8rem;" th:text="${#strings.arrayJoin(t.headers, ', ')}">headers</div>
+                    </div>
+                    <a class="btn btn-secondary btn-sm" th:href="@{/staff/import/template(type=${t})}">Tải mẫu</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Tải lên file Excel</h2>
+            <form th:action="@{/staff/import/upload}" method="post" enctype="multipart/form-data">
+                <div class="form-group">
+                    <label for="type">Loại dữ liệu cần nhập</label>
+                    <select id="type" name="type" required>
+                        <option th:each="t : ${importTypes}" th:value="${t}" th:text="${t.displayName}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="file">Chọn file .xlsx</label>
+                    <input id="file" name="file" type="file" accept=".xlsx" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Nhập dữ liệu</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card" th:if="${report != null}">
+        <h3>Kết quả nhập: <span th:text="${report.type.displayName}">Loại</span></h3>
+        <div th:class="${#lists.isEmpty(report.errors)} ? 'alert alert-success' : 'alert alert-warn'">
+            Tổng số dòng dữ liệu: <strong th:text="${report.totalRows}">0</strong> |
+            Thành công: <strong th:text="${report.successCount}">0</strong> |
+            Lỗi: <strong th:text="${#lists.size(report.errors)}">0</strong>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(report.errors)}">
+            <h4>Chi tiết các dòng lỗi:</h4>
+            <ul>
+                <li th:each="err : ${report.errors}" th:text="${err}" style="color:#b91c1c;">Lỗi</li>
+            </ul>
+        </div>
+    </div>
+</main>
+</body>
+</html>

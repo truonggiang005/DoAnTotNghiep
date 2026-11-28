@@ -1,0 +1,62 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>Sinh viên - Tổng quan</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div class="card">
+        <h2>Bảng điều khiển Sinh viên</h2>
+        <p class="muted">
+            Xin chào <strong th:text="${currentUser.fullName}">Sinh viên</strong>
+            (MSSV: <strong th:text="${student.studentCode}">SV001</strong>).
+        </p>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h3>1. Đồng ý dữ liệu khuôn mặt</h3>
+            <p th:if="${activeConsent != null}">
+                <span class="badge badge-up">Đã đồng ý</span>
+                <span class="muted" th:text="${'Hạn lưu trữ đến: ' + activeConsent.retentionExpiresAt}">hạn</span>
+            </p>
+            <p th:if="${activeConsent == null}">
+                <span class="badge badge-down">Chưa đồng ý / Đã thu hồi</span>
+            </p>
+            <a class="btn btn-primary btn-sm" th:href="@{/student/consent}">Xem &amp; Quản lý đồng ý</a>
+        </div>
+
+        <div class="card">
+            <h3>2. Hồ sơ ảnh thẻ</h3>
+            <p th:if="${activePhoto != null}">
+                <span class="badge badge-up">Ảnh thẻ đã được duyệt</span>
+            </p>
+            <p th:if="${activePhoto == null}">
+                <span class="badge">Chưa có ảnh được duyệt</span>
+            </p>
+            <a class="btn btn-primary btn-sm" th:href="@{/student/photo}">Tải &amp; Theo dõi ảnh thẻ</a>
+        </div>
+
+        <div class="card">
+            <h3>3. Lịch thi &amp; Vé QR</h3>
+            <div class="stat-num" th:text="${ticketCount}">0</div>
+            <p class="muted">Vé QR ký số còn hiệu lực</p>
+            <a class="btn btn-primary btn-sm" th:href="@{/student/schedule}">Xem lịch &amp; nhận vé QR</a>
+        </div>
+
+        <div class="card">
+            <h3>4. Thông báo hệ thống</h3>
+            <div class="stat-num" th:text="${unreadNotifications}">0</div>
+            <p class="muted">Thông báo chưa đọc (duyệt ảnh, vé QR, đổi phòng/ca)</p>
+            <a class="btn btn-secondary btn-sm" th:href="@{/notifications}">Xem hộp thông báo</a>
+        </div>
+    </div>
+</main>
+</body>
+</html>

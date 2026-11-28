@@ -1,0 +1,71 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>Hộp thông báo - Hệ thống Thi cử</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments :: alerts}"></div>
+
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+            <div>
+                <h2 style="margin-bottom:0.2rem;">Thông báo của tôi</h2>
+                <p class="muted" style="margin:0;">
+                    Thông báo tự động khi duyệt/từ chối ảnh thẻ, cấp vé QR, đổi phòng/ca, phân công coi thi và cảnh báo phòng thi.
+                    Hiện có <strong th:text="${unreadNotifications}">0</strong> thông báo chưa đọc.
+                </p>
+            </div>
+            <form th:action="@{/notifications/read-all}" method="post" style="margin:0;">
+                <button type="submit" class="btn btn-secondary btn-sm">Đánh dấu tất cả đã đọc</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div th:if="${#lists.isEmpty(notifications)}" class="muted">
+            Bạn chưa có thông báo nào.
+        </div>
+
+        <div class="table-wrap" th:if="${!#lists.isEmpty(notifications)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Tiêu đề &amp; Nội dung</th>
+                    <th>Thời gian</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="n : ${notifications}">
+                    <td>
+                        <strong th:text="${n.title}">Tiêu đề</strong>
+                        <div class="muted" style="margin-top:0.2rem;" th:text="${n.content}">Nội dung</div>
+                    </td>
+                    <td th:text="${n.createdAt}">Thời gian</td>
+                    <td>
+                        <span th:class="${n.readAt == null} ? 'badge badge-down' : 'badge badge-up'"
+                              th:text="${n.readAt == null ? 'Chưa đọc' : 'Đã đọc'}">Trạng thái</span>
+                    </td>
+                    <td>
+                        <form th:if="${n.readAt == null}"
+                              th:action="@{/notifications/{id}/read(id=${n.id})}" method="post" style="margin:0;">
+                            <button type="submit" class="btn btn-primary btn-sm">Đánh dấu đã đọc</button>
+                        </form>
+                        <span th:if="${n.readAt != null}" class="muted">Đã xem</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

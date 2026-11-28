@@ -1,0 +1,63 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: exam-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-exam_db}
+      POSTGRES_USER: ${POSTGRES_USER:-exam_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-exam_dev_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - exam_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-exam_user} -d ${POSTGRES_DB:-exam_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  face:
+    build:
+      context: ./face
+    container_name: exam-face
+    environment:
+      FACE_INTERNAL_TOKEN: ${FACE_INTERNAL_TOKEN:-dev-internal-token-change-me}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./face/models:/app/models:ro
+
+  web:
+    build:
+      context: ./web
+    container_name: exam-web
+    depends_on:
+      postgres:
+        condition: service_healthy
+      face:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-https}
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-exam_db}
+      DB_USER: ${POSTGRES_USER:-exam_user}
+      DB_PASS: ${POSTGRES_PASSWORD:-exam_dev_password}
+      FACE_BASE_URL: http://face:8000
+      FACE_INTERNAL_TOKEN: ${FACE_INTERNAL_TOKEN:-dev-internal-token-change-me}
+      FACE_STORAGE_DIR: /data/faces
+      FACE_CRYPTO_KEY: ${FACE_CRYPTO_KEY:-MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
+      TICKET_HMAC_SECRET: ${TICKET_HMAC_SECRET:-dev-ticket-hmac-secret-change-in-prod-32bytes}
+      APP_SEED_ENABLED: ${APP_SEED_ENABLED:-true}
+      OTP_DEV_DISPLAY: ${OTP_DEV_DISPLAY:-true}
+      FACE_REQUIRE_LIVENESS: ${FACE_REQUIRE_LIVENESS:-false}
+      FACE_THRESHOLD_GREEN: ${FACE_THRESHOLD_GREEN:-0.42}
+      FACE_THRESHOLD_YELLOW: ${FACE_THRESHOLD_YELLOW:-0.32}
+      FACE_THRESHOLD_LIVENESS: ${FACE_THRESHOLD_LIVENESS:-0.50}
+      MIN_PHOTO_QUALITY: ${MIN_PHOTO_QUALITY:-0.50}
+    ports:
+      - "${WEB_PORT:-8443}:8443"
+    volumes:
+      - exam_faces:/data/faces
+
+volumes:
+  exam_pgdata:
+  exam_faces:

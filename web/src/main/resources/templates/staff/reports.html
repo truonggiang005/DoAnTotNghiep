@@ -1,0 +1,110 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>Biên bản phòng thi &amp; Xuất CSV - Khảo thí</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments :: alerts}"></div>
+
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+            <div>
+                <h2 style="margin-bottom:0.2rem;">Quản lý biên bản phòng thi</h2>
+                <p class="muted" style="margin:0;">Tổng hợp biên bản cuối ca do giám thị xác nhận, chốt lưu trữ và xuất CSV.</p>
+            </div>
+            <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+                <form method="get" th:action="@{/staff/reports}" style="display:flex;gap:0.4rem;margin:0;">
+                    <select name="examId">
+                        <option value="">Tất cả kỳ thi</option>
+                        <option th:each="e : ${exams}" th:value="${e.id}"
+                                th:selected="${selectedExamId != null && selectedExamId == e.id}"
+                                th:text="${e.examCode + ' - ' + e.name}">Kỳ thi</option>
+                    </select>
+                    <button type="submit" class="btn btn-secondary btn-sm">Lọc</button>
+                </form>
+                <a class="btn btn-primary btn-sm"
+                   th:href="@{/staff/reports/export.csv(examId=${selectedExamId})}">Xuất CSV Biên bản</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Biên bản đã gửi từ giám thị (<span th:text="${#lists.size(reports)}">0</span>)</h3>
+        <div th:if="${#lists.isEmpty(reports)}" class="muted">Chưa có biên bản nào được giám thị xác nhận.</div>
+        <div class="table-wrap" th:if="${!#lists.isEmpty(reports)}">
+            <table>
+                <thead>
+                <tr>
+                    <th>Phòng / Ca</th>
+                    <th>Thống kê</th>
+                    <th>Giám thị xác nhận</th>
+                    <th>Ghi chú</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="rp : ${reports}">
+                    <td>
+                        <strong th:text="${rp.roomSession.room.roomCode + ' — ' + rp.roomSession.shift.shiftCode}">A101</strong><br>
+                        <small class="muted" th:text="${rp.roomSession.shift.examDate + ' | ' + rp.roomSession.shift.subject.subjectCode}">Môn</small>
+                    </td>
+                    <td th:text="${'Tổng: ' + rp.totalAssigned + ' | Xanh: ' + rp.totalCheckedInGreen + ' | Thủ công: ' + rp.totalManualApproved + ' | Vắng/TC: ' + rp.totalRejectedOrAbsent + ' | Sự cố: ' + rp.totalIncidents + ' | Quét lại: ' + rp.totalRechecks}">Stats</td>
+                    <td>
+                        <div th:text="${rp.confirmedByProctor != null ? rp.confirmedByProctor.fullName : '-'}">-</div>
+                        <small class="muted" th:text="${rp.confirmedAt}"></small>
+                    </td>
+                    <td th:text="${rp.summaryNote}">Ghi chú</td>
+                    <td>
+                        <span th:class="${rp.status.name() == 'LOCKED'} ? 'badge badge-up' : 'badge badge-warn'"
+                              th:text="${rp.status.displayName}">CONFIRMED</span>
+                    </td>
+                    <td>
+                        <form th:if="${rp.status.name() == 'CONFIRMED'}"
+                              th:action="@{/staff/reports/{id}/lock(id=${rp.id})}" method="post" style="margin:0;">
+                            <input type="hidden" name="examId" th:value="${selectedExamId}">
+                            <button type="submit" class="btn btn-primary btn-sm">Chốt biên bản</button>
+                        </form>
+                        <span th:if="${rp.status.name() == 'LOCKED'}" class="muted">Đã chốt</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Tổng hợp tất cả phòng-ca (<span th:text="${#lists.size(monitorRows)}">0</span>)</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Phòng / Ca</th>
+                    <th>Điểm danh</th>
+                    <th>Sự cố</th>
+                    <th>Quét lại</th>
+                    <th>Trạng thái biên bản</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="r : ${monitorRows}">
+                    <td th:text="${r.roomCode + ' — ' + r.shiftCode + ' (' + r.examDate + ')'}">A101</td>
+                    <td th:text="${r.totalCheckedIn + ' / ' + r.totalAssigned}">0/0</td>
+                    <td th:text="${r.incidentCount}">0</td>
+                    <td th:text="${r.recheckCount}">0</td>
+                    <td th:text="${r.reportStatusDisplay}">Chưa lập</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

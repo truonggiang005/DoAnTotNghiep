@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="manifest" th:href="@{/manifest.webmanifest}">
+    <link rel="apple-touch-icon" th:href="@{/images/icon-192.png}">
+    <title>Đăng nhập - Hệ thống Quản lý Kỳ thi</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header class="topbar">
+    <div class="topbar-row">
+        <div class="brand">ExamFace — Thi cử &amp; Khuôn mặt</div>
+        <button type="button" id="btnInstallPwa" class="pwa-install-btn">Cài App</button>
+    </div>
+</header>
+
+<main class="auth-wrap">
+    <div class="card">
+        <h2>Đăng nhập hệ thống</h2>
+        <p class="muted">Bước 1/2: Xác thực tài khoản và mật khẩu.</p>
+
+        <div th:if="${param.error}" class="alert alert-danger">
+            Tên đăng nhập hoặc mật khẩu không đúng (hoặc tài khoản không hoạt động).
+        </div>
+        <div th:if="${param.locked}" class="alert alert-danger">
+            Tài khoản đang bị tạm khóa do nhập sai mật khẩu quá số lần quy định.
+        </div>
+        <div th:if="${param.logout}" class="alert alert-success">
+            Bạn đã đăng xuất an toàn.
+        </div>
+
+        <form th:action="@{/login}" method="post">
+            <div class="form-group">
+                <label for="username">Tên đăng nhập (MSSV / Mã CB / Mã GV)</label>
+                <input id="username" name="username" type="text" autocomplete="username" required autofocus>
+            </div>
+            <div class="form-group">
+                <label for="password">Mật khẩu</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Tiếp tục sang bước OTP</button>
+        </form>
+
+        <details style="margin-top:1rem;">
+            <summary class="muted" style="cursor:pointer;font-size:0.86rem;">Cài đặt dạng App toàn màn hình trên iPhone / Android</summary>
+            <div style="margin-top:0.6rem;font-size:0.84rem;color:#334155;">
+                <p style="margin:0 0 0.45rem 0;">
+                    <a class="btn btn-secondary btn-sm btn-full" th:href="@{/cert/exam-dev.cer}">Tải chứng chỉ HTTPS dev (.cer) cho iPhone</a>
+                </p>
+                <ol style="margin:0;padding-left:1.2rem;">
+                    <li><strong>iPhone (Safari):</strong> Tải file <code>.cer</code> → mở <em>Cài đặt → Đã tải về hồ sơ → Cài đặt</em> → vào <em>Cài đặt chung → Giới thiệu → Cài đặt tin cậy chứng nhận</em> bật tin cậy → mở lại Safari chọn <strong>Chia sẻ → Thêm vào MH chính</strong>.</li>
+                    <li><strong>Android:</strong> Cài file <code>exam-debug.apk</code> (thư mục <code>mobile/</code>) hoặc mở Chrome chọn <strong>⋮ → Thêm vào màn hình chính</strong>.</li>
+                </ol>
+            </div>
+        </details>
+    </div>
+</main>
+<script th:src="@{/js/app.js}" defer></script>
+</body>
+</html>

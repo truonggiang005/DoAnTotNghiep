@@ -1,0 +1,16 @@
+{
+  "appId": "com.exam.examface",
+  "appName": "ExamFace",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "https",
+    "allowNavigation": [
+      "192.168.*",
+      "10.*",
+      "172.*",
+      "localhost",
+      "127.0.0.1"
+    ]
+  }
+}

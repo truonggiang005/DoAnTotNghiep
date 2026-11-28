@@ -1,0 +1,168 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>Chi tiết kỳ thi - Ca thi &amp; Đăng ký</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments :: alerts}"></div>
+
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+            <div>
+                <h2 style="margin-bottom:0.25rem;" th:text="${exam.examCode + ' - ' + exam.name}">Kỳ thi</h2>
+                <p class="muted" style="margin:0;"
+                   th:text="${'Thời gian: ' + exam.startDate + ' đến ' + exam.endDate + ' | Trạng thái: ' + exam.status.displayName}">Info</p>
+            </div>
+            <a class="btn btn-secondary btn-sm" th:href="@{/staff/exams}">← Quay lại danh sách kỳ thi</a>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h3>Thêm ca thi</h3>
+            <form th:action="@{/staff/exams/{id}/shifts/create(id=${exam.id})}" method="post">
+                <div class="form-group">
+                    <label for="shiftSubjectId">Môn thi</label>
+                    <select id="shiftSubjectId" name="subjectId" required>
+                        <option value="">-- Chọn môn thi --</option>
+                        <option th:each="s : ${subjects}" th:value="${s.id}"
+                                th:text="${s.subjectCode + ' - ' + s.name}"></option>
+                    </select>
+                </div>
+                <div class="grid">
+                    <div class="form-group">
+                        <label for="shiftCode">Mã ca thi</label>
+                        <input id="shiftCode" name="shiftCode" type="text" placeholder="VD: CA01" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="examDate">Ngày thi</label>
+                        <input id="examDate" name="examDate" type="date" th:min="${exam.startDate}" th:max="${exam.endDate}" required>
+                    </div>
+                </div>
+                <div class="grid">
+                    <div class="form-group">
+                        <label for="startTime">Giờ bắt đầu</label>
+                        <input id="startTime" name="startTime" type="time" value="08:00" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="endTime">Giờ kết thúc</label>
+                        <input id="endTime" name="endTime" type="time" value="09:30" required>
+                    </div>
+                </div>
+                <div class="grid">
+                    <div class="form-group">
+                        <label for="openBeforeMinutes">Mở check-in trước (phút)</label>
+                        <input id="openBeforeMinutes" name="openBeforeMinutes" type="number" min="0" value="30" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="closeAfterMinutes">Đóng check-in sau giờ vào (phút)</label>
+                        <input id="closeAfterMinutes" name="closeAfterMinutes" type="number" min="0" value="15" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">Thêm ca thi</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h3>Đăng ký sinh viên dự thi</h3>
+            <form th:action="@{/staff/exams/{id}/registrations/create(id=${exam.id})}" method="post">
+                <div class="form-group">
+                    <label for="regSubjectId">Môn thi</label>
+                    <select id="regSubjectId" name="subjectId" required>
+                        <option value="">-- Chọn môn thi --</option>
+                        <option th:each="s : ${subjects}" th:value="${s.id}"
+                                th:text="${s.subjectCode + ' - ' + s.name}"></option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="studentCode">Mã sinh viên (MSSV)</label>
+                    <input id="studentCode" name="studentCode" type="text" list="studentOptions" placeholder="VD: SV001" required>
+                    <datalist id="studentOptions">
+                        <option th:each="st : ${students}" th:value="${st.studentCode}"
+                                th:text="${st.studentCode + ' - ' + st.user.fullName}"></option>
+                    </datalist>
+                </div>
+                <button type="submit" class="btn btn-primary">Đăng ký dự thi</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Danh sách ca thi trong kỳ</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Mã ca</th>
+                    <th>Môn thi</th>
+                    <th>Ngày thi</th>
+                    <th>Khung giờ</th>
+                    <th>Cửa check-in</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(shifts)}">
+                    <td colspan="7" class="muted">Chưa có ca thi nào.</td>
+                </tr>
+                <tr th:each="sh : ${shifts}">
+                    <td><strong th:text="${sh.shiftCode}">CA01</strong></td>
+                    <td th:text="${sh.subject.subjectCode + ' - ' + sh.subject.name}">Môn</td>
+                    <td th:text="${sh.examDate}">2026-01-01</td>
+                    <td th:text="${sh.startTime + ' - ' + sh.endTime}">08:00 - 09:30</td>
+                    <td th:text="${'Trước ' + sh.checkinOpenMinutesBefore + 'p / Sau ' + sh.checkinCloseMinutesAfter + 'p'}">30/15</td>
+                    <td><span class="badge" th:text="${sh.status.displayName}">SCHEDULED</span></td>
+                    <td>
+                        <form th:action="@{/staff/exams/{examId}/shifts/{shiftId}/delete(examId=${exam.id},shiftId=${sh.id})}" method="post" style="margin:0;">
+                            <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Danh sách sinh viên đăng ký (<span th:text="${#lists.size(registrations)}">0</span>)</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>MSSV</th>
+                    <th>Họ tên</th>
+                    <th>Môn thi</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(registrations)}">
+                    <td colspan="5" class="muted">Chưa có sinh viên đăng ký.</td>
+                </tr>
+                <tr th:each="reg : ${registrations}">
+                    <td><strong th:text="${reg.student.studentCode}">SV001</strong></td>
+                    <td th:text="${reg.student.user.fullName}">Tên SV</td>
+                    <td th:text="${reg.subject.subjectCode + ' - ' + reg.subject.name}">Môn</td>
+                    <td><span class="badge" th:text="${reg.status}">REGISTERED</span></td>
+                    <td>
+                        <form th:action="@{/staff/exams/{examId}/registrations/{regId}/delete(examId=${exam.id},regId=${reg.id})}" method="post" style="margin:0;">
+                            <button type="submit" class="btn btn-danger btn-sm">Hủy</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>

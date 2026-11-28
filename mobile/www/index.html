@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0f172a">
+    <title>ExamFace Mobile</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            background: #0f172a;
+            color: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.25rem;
+        }
+        .card {
+            width: 100%;
+            max-width: 420px;
+            background: #ffffff;
+            color: #0f172a;
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+        }
+        h1 { margin: 0 0 0.35rem 0; font-size: 1.35rem; }
+        p { margin: 0 0 1rem 0; color: #475569; font-size: 0.92rem; line-height: 1.45; }
+        label { display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 0.35rem; }
+        input {
+            width: 100%;
+            padding: 0.7rem 0.85rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            font-size: 0.96rem;
+            margin-bottom: 0.85rem;
+        }
+        button {
+            width: 100%;
+            padding: 0.8rem 1rem;
+            border: none;
+            border-radius: 10px;
+            background: #1d4ed8;
+            color: #fff;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button:disabled { opacity: 0.55; }
+        .status {
+            margin-top: 0.85rem;
+            padding: 0.65rem 0.8rem;
+            border-radius: 8px;
+            font-size: 0.86rem;
+            background: #f1f5f9;
+            color: #334155;
+            display: none;
+        }
+        .status.err { background: #fef2f2; color: #b91c1c; display: block; }
+        .status.ok { background: #ecfdf5; color: #047857; display: block; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>ExamFace Mobile</h1>
+    <p>Ứng dụng coi thi, quét mã QR và xác thực khuôn mặt. Nhập địa chỉ server HTTPS trong cùng mạng Wi-Fi.</p>
+
+    <label for="serverUrl">Địa chỉ máy chủ (HTTPS)</label>
+    <input id="serverUrl" type="url" placeholder="https://192.168.0.101:8443" required>
+    <button id="btnConnect" type="button">Kết nối &amp; Mở ứng dụng</button>
+
+    <div id="statusBox" class="status"></div>
+</div>
+
+<script>
+    (() => {
+        const storageKey = 'examface_server_url';
+        const input = document.getElementById('serverUrl');
+        const btn = document.getElementById('btnConnect');
+        const statusBox = document.getElementById('statusBox');
+
+        input.value = localStorage.getItem(storageKey) || 'https://192.168.0.101:8443';
+
+        function showStatus(kind, msg) {
+            statusBox.className = 'status ' + kind;
+            statusBox.textContent = msg;
+        }
+
+        btn.addEventListener('click', () => {
+            const raw = (input.value || '').trim().replace(/\/+$/, '');
+            if (!raw.startsWith('http://') && !raw.startsWith('https://')) {
+                showStatus('err', 'Vui lòng nhập đầy đủ https://... (ví dụ: https://192.168.0.101:8443)');
+                return;
+            }
+            localStorage.setItem(storageKey, raw);
+            btn.disabled = true;
+            btn.textContent = 'Đang kết nối...';
+            showStatus('ok', 'Đang mở máy chủ: ' + raw);
+            window.location.href = raw + '/login';
+        });
+    })();
+</script>
+</body>
+</html>

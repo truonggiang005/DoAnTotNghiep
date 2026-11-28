@@ -1,0 +1,21 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>403 - Không có quyền truy cập</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<main class="auth-wrap">
+    <div class="card">
+        <h2>403 - Không đủ thẩm quyền</h2>
+        <p class="alert alert-danger">
+            Tài khoản của bạn không có quyền truy cập chức năng này. Thao tác đã được ghi nhận vào nhật ký hệ thống.
+        </p>
+        <a th:href="@{/home}" class="btn btn-primary btn-full">Quay về trang chính</a>
+    </div>
+</main>
+</body>
+</html>

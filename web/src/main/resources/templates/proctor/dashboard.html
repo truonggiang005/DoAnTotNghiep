@@ -1,0 +1,32 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>Giám thị - Tổng quan</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div class="card">
+        <h2>Bảng điều khiển Giám thị</h2>
+        <p class="muted">
+            Xin chào <strong th:text="${currentUser.fullName}">Giám thị</strong>
+            (Mã GV: <strong th:text="${proctor.proctorCode}">GV001</strong>).
+        </p>
+    </div>
+
+    <div class="card">
+        <h3>Phòng thi được phân công (<span th:text="${#lists.size(assignments)}">0</span>)</h3>
+        <p class="muted">Vào trang Ca coi thi để check-in, mở trạm quét, quét lại giữa ca và xác nhận biên bản phòng thi.</p>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            <a class="btn btn-primary" th:href="@{/proctor/sessions}">Mở danh sách ca coi thi</a>
+            <a class="btn btn-secondary" th:href="@{/notifications}">Thông báo (<span th:text="${unreadNotifications}">0</span> chưa đọc)</a>
+        </div>
+    </div>
+</main>
+</body>
+</html>

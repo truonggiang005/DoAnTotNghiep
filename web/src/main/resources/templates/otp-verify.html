@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="manifest" th:href="@{/manifest.webmanifest}">
+    <link rel="apple-touch-icon" th:href="@{/images/icon-192.png}">
+    <title>Xác thực OTP - Hệ thống Quản lý Kỳ thi</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header class="topbar">
+    <div class="brand">Hệ thống Thi cử &amp; Xác thực Khuôn mặt</div>
+    <div class="nav-actions">
+        <form th:action="@{/logout}" method="post" style="margin:0;">
+            <button type="submit" class="btn btn-link">Hủy đăng nhập</button>
+        </form>
+    </div>
+</header>
+
+<main class="auth-wrap">
+    <div class="card">
+        <h2>Xác thực OTP</h2>
+        <p class="muted">
+            Bước 2/2 cho tài khoản <strong th:text="${username}">user</strong>
+            (<span th:text="${fullName}">Họ tên</span>). Mã có hiệu lực trong
+            <strong th:text="${ttlSeconds}">300</strong> giây.
+        </p>
+
+        <div th:if="${resent}" class="alert alert-success">
+            Đã tạo và gửi lại mã OTP mới. Mã cũ đã bị vô hiệu hóa.
+        </div>
+        <div th:if="${errorMsg}" class="alert alert-danger" th:text="${errorMsg}">
+            Lỗi xác thực OTP
+        </div>
+        <div th:if="${devOtpPreview}" class="alert alert-warn">
+            <strong>[Chế độ Dev/Demo Offline]</strong> Mã OTP hiện tại:
+            <code th:text="${devOtpPreview}" style="font-size:1.1rem;font-weight:700;">000000</code>
+        </div>
+
+        <form th:action="@{/otp-verify}" method="post">
+            <div class="form-group">
+                <label for="code">Nhập mã OTP (6 chữ số)</label>
+                <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
+                       placeholder="Ví dụ: 123456" required autofocus>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full">Xác nhận OTP</button>
+        </form>
+
+        <form th:action="@{/otp-resend}" method="post" style="margin-top:0.75rem;">
+            <button type="submit" class="btn btn-secondary btn-full">Gửi lại mã OTP mới</button>
+        </form>
+    </div>
+</main>
+<script th:src="@{/js/app.js}" defer></script>
+</body>
+</html>

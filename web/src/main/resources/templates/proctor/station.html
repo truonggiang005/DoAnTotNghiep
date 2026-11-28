@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="manifest" th:href="@{/manifest.webmanifest}">
+    <link rel="apple-touch-icon" th:href="@{/images/icon-192.png}">
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    <title>Trạm tự quét QR &amp; Khuôn mặt</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments :: alerts}"></div>
+
+    <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;">
+            <div>
+                <h2 style="margin-bottom:0.2rem;"
+                    th:text="${'Trạm quét Phòng ' + roomSession.room.roomCode + ' — ' + roomSession.shift.shiftCode}">Phòng</h2>
+                <p class="muted" style="margin:0;"
+                   th:text="${roomSession.shift.subject.subjectCode + ' - ' + roomSession.shift.subject.name + ' (' + roomSession.shift.examDate + ' ' + roomSession.shift.startTime + '-' + roomSession.shift.endTime + ')'}">Môn</p>
+            </div>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                <span th:class="${roomSession.stationStatus.name() == 'OPEN'} ? 'badge badge-up' : 'badge badge-down'"
+                      th:text="${roomSession.stationStatus.displayName}">OPEN</span>
+                <form th:if="${roomSession.stationStatus.name() != 'OPEN'}"
+                      th:action="@{/proctor/sessions/{id}/open-station(id=${roomSession.id})}" method="post" style="margin:0;">
+                    <button type="submit" class="btn btn-primary btn-sm">Mở lại trạm</button>
+                </form>
+                <form th:if="${roomSession.stationStatus.name() == 'OPEN'}"
+                      th:action="@{/proctor/sessions/{id}/pause-station(id=${roomSession.id})}" method="post" style="margin:0;">
+                    <button type="submit" class="btn btn-secondary btn-sm">Tạm dừng</button>
+                </form>
+                <form th:action="@{/proctor/sessions/{id}/close-station(id=${roomSession.id})}" method="post" style="margin:0;">
+                    <button type="submit" class="btn btn-danger btn-sm">Đóng trạm</button>
+                </form>
+                <a class="btn btn-secondary btn-sm" th:href="@{/proctor/sessions/{id}/recheck(id=${roomSession.id})}">Quét lại (Không QR)</a>
+                <a class="btn btn-secondary btn-sm" th:href="@{/proctor/sessions/{id}/report(id=${roomSession.id})}">Sự cố &amp; Biên bản</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h3>Trạm tự quét (Sinh viên tự thao tác — Giám thị giám sát)</h3>
+            <div id="stationStatusBox" class="alert alert-warn">
+                <strong>Chờ bật camera</strong><br>Nhấn "Bật camera" trên điện thoại HTTPS để bắt đầu quét QR.
+            </div>
+
+            <div style="position:relative;background:#0f172a;border-radius:10px;overflow:hidden;margin-bottom:0.75rem;">
+                <video id="cameraVideo" playsinline autoplay muted style="width:100%;max-height:320px;display:block;object-fit:cover;"></video>
+            </div>
+
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">
+                <button type="button" id="btnStartCam" class="btn btn-primary">Bật camera</button>
+                <button type="button" id="btnSwitchCam" class="btn btn-secondary">Đổi camera trước/sau</button>
+            </div>
+
+            <div id="activeStudentPanel" style="display:none;padding:0.85rem;border:2px solid #1d4ed8;border-radius:10px;margin-bottom:0.75rem;background:#eff6ff;">
+                <div>Thí sinh: <strong id="activeStudentLabel">SV</strong></div>
+                <div class="muted">Thời gian phiên còn lại: <strong id="sessionCountdown">60s</strong></div>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.65rem;">
+                    <button type="button" id="btnVerifyFace" class="btn btn-primary" disabled>Chụp &amp; Xác thực khuôn mặt</button>
+                    <button type="button" id="btnResetScan" class="btn btn-secondary">Hủy phiên</button>
+                </div>
+            </div>
+
+            <details style="margin-top:0.5rem;">
+                <summary class="muted" style="cursor:pointer;">Nhập chuỗi QR thủ công (khi test không có camera)</summary>
+                <div style="display:flex;gap:0.4rem;margin-top:0.5rem;">
+                    <input id="manualQrInput" type="text" placeholder="EX1|uuid|signature">
+                    <button type="button" id="btnManualQr" class="btn btn-secondary btn-sm">Quét QR</button>
+                </div>
+            </details>
+        </div>
+
+        <div class="card">
+            <h3>Xử lý Ca Đỏ &amp; Lối không dùng mặt</h3>
+            <p class="muted" style="font-size:0.85rem;">Giám thị đối chiếu ảnh thẻ với CCCD/giấy tờ bản cứng và bắt buộc ghi lý do.</p>
+            <div id="redCasesContainer">
+                <p class="muted">Đang tải danh sách ngoại lệ...</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Danh sách thí sinh trong phòng (<span th:text="${#lists.size(tickets)}">0</span>)</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Sinh viên</th>
+                    <th>Ghế / SBD</th>
+                    <th>Trạng thái điểm danh</th>
+                </tr>
+                </thead>
+                <tbody id="roomTicketsBody">
+                <tr th:each="t : ${tickets}">
+                    <td><strong th:text="${t.student.studentCode}">SV</strong> - <span th:text="${t.student.user.fullName}">Tên</span></td>
+                    <td th:text="${t.seatNumber}">S01</td>
+                    <td><span class="badge" th:text="${t.status.displayName}">ISSUED</span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<script th:inline="javascript">
+    window.STATION_CONFIG = {
+        roomSessionId: [[${roomSession.id}]]
+    };
+</script>
+<script th:src="@{/js/jsQR.js}"></script>
+<script th:src="@{/js/station.js}"></script>
+</body>
+</html>

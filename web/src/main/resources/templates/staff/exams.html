@@ -1,0 +1,142 @@
+﻿<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <th:block th:replace="~{fragments :: pwaHead}"/>
+    <title>Quản lý Kỳ thi &amp; Môn thi</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<div th:replace="~{fragments :: navbar(${currentUser})}"></div>
+
+<main class="container">
+    <div th:replace="~{fragments :: alerts}"></div>
+
+    <div class="grid">
+        <div class="card">
+            <h2>Tạo kỳ thi mới</h2>
+            <form th:action="@{/staff/exams/create}" method="post">
+                <div class="form-group">
+                    <label for="examCode">Mã kỳ thi</label>
+                    <input id="examCode" name="examCode" type="text" placeholder="VD: HK1-2026" required>
+                </div>
+                <div class="form-group">
+                    <label for="examName">Tên kỳ thi</label>
+                    <input id="examName" name="name" type="text" placeholder="VD: Kỳ thi kết thúc học phần HK1" required>
+                </div>
+                <div class="form-group">
+                    <label for="semester">Học kỳ / Đợt</label>
+                    <input id="semester" name="semester" type="text" placeholder="VD: 2026-1">
+                </div>
+                <div class="grid">
+                    <div class="form-group">
+                        <label for="startDate">Từ ngày</label>
+                        <input id="startDate" name="startDate" type="date" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="endDate">Đến ngày</label>
+                        <input id="endDate" name="endDate" type="date" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">Tạo kỳ thi</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>Thêm môn thi</h2>
+            <form th:action="@{/staff/subjects/create}" method="post">
+                <div class="form-group">
+                    <label for="subjectCode">Mã môn thi</label>
+                    <input id="subjectCode" name="subjectCode" type="text" placeholder="VD: INT1301" required>
+                </div>
+                <div class="form-group">
+                    <label for="subjectName">Tên môn thi</label>
+                    <input id="subjectName" name="name" type="text" placeholder="VD: An toàn thông tin" required>
+                </div>
+                <div class="form-group">
+                    <label for="durationMinutes">Thời lượng thi (phút)</label>
+                    <input id="durationMinutes" name="durationMinutes" type="number" min="15" value="90" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Thêm môn thi</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Danh sách kỳ thi</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Mã kỳ thi</th>
+                    <th>Tên kỳ thi</th>
+                    <th>Học kỳ</th>
+                    <th>Thời gian</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(exams)}">
+                    <td colspan="6" class="muted">Chưa có kỳ thi nào.</td>
+                </tr>
+                <tr th:each="ex : ${exams}">
+                    <td><strong th:text="${ex.examCode}">HK1</strong></td>
+                    <td th:text="${ex.name}">Tên</td>
+                    <td th:text="${ex.semester}">2026-1</td>
+                    <td th:text="${ex.startDate + ' → ' + ex.endDate}">2026-01-01</td>
+                    <td>
+                        <form th:action="@{/staff/exams/{id}/status(id=${ex.id})}" method="post" class="inline-form">
+                            <select name="status" style="width:auto;padding:0.35rem 0.5rem;">
+                                <option th:each="st : ${examStatuses}" th:value="${st}" th:text="${st.displayName}"
+                                        th:selected="${st == ex.status}"></option>
+                            </select>
+                            <button type="submit" class="btn btn-secondary btn-sm">Lưu</button>
+                        </form>
+                    </td>
+                    <td style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+                        <a class="btn btn-primary btn-sm" th:href="@{/staff/exams/{id}(id=${ex.id})}">Ca thi &amp; Đăng ký</a>
+                        <form th:action="@{/staff/exams/{id}/delete(id=${ex.id})}" method="post" style="margin:0;">
+                            <button type="submit" class="btn btn-danger btn-sm" data-confirm="Bạn chắc chắn muốn xóa kỳ thi này?">Xóa</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Danh sách môn thi</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Mã môn</th>
+                    <th>Tên môn thi</th>
+                    <th>Thời lượng (phút)</th>
+                    <th>Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(subjects)}">
+                    <td colspan="4" class="muted">Chưa có môn thi nào.</td>
+                </tr>
+                <tr th:each="sub : ${subjects}">
+                    <td><strong th:text="${sub.subjectCode}">INT</strong></td>
+                    <td th:text="${sub.name}">Môn</td>
+                    <td th:text="${sub.durationMinutes}">90</td>
+                    <td>
+                        <form th:action="@{/staff/subjects/{id}/delete(id=${sub.id})}" method="post" style="margin:0;">
+                            <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+</body>
+</html>
