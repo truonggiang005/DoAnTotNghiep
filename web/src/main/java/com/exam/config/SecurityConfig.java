@@ -2,15 +2,20 @@ package com.exam.config;
 
 import com.exam.model.OtpPurpose;
 import com.exam.model.User;
+import com.exam.model.UserStatus;
 import com.exam.service.AuditLogService;
 import com.exam.service.AuthService;
 import com.exam.service.OtpService;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -22,12 +27,18 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.security.web.header.writers.StaticHeadersWriter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.OncePerRequestFilter;
 
+import java.io.IOException;
 import java.util.List;
 
 @Configuration
@@ -47,16 +58,55 @@ public class SecurityConfig {
     }
 
     @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration cfg = new CorsConfiguration();
+        cfg.setAllowedOriginPatterns(List.of(
+                "https://localhost",
+                "https://localhost:*",
+                "capacitor://localhost",
+                "http://localhost",
+                "http://localhost:*"
+        ));
+        cfg.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+        cfg.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        cfg.setAllowCredentials(false);
+        cfg.setMaxAge(3600L);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/mobile/**", cfg);
+        source.registerCorsConfiguration("/api/station/**", cfg);
+        return source;
+    }
+
+    @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    AuthService authService,
                                                    OtpService otpService,
                                                    AuditLogService auditLogService,
+                                                   MobileTokenService mobileTokenService,
                                                    AppProperties appProperties,
                                                    SecurityContextRepository securityContextRepository) throws Exception {
         http
+                .cors(Customizer.withDefaults())
+                .csrf(csrf -> csrf.ignoringRequestMatchers(request -> {
+                    String uri = request.getRequestURI();
+                    if (uri.startsWith("/api/mobile/")) {
+                        return true;
+                    }
+                    String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
+                    return uri.startsWith("/api/station/")
+                            && authHeader != null
+                            && authHeader.startsWith("Bearer ");
+                }))
                 .securityContext(sc -> sc.securityContextRepository(securityContextRepository))
+                .addFilterBefore(mobileBearerFilter(mobileTokenService, authService), UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/css/**", "/js/**", "/images/**", "/manifest.webmanifest", "/sw.js", "/cert/**", "/login", "/error/**").permitAll()
+                        .requestMatchers("/api/mobile/auth/**").permitAll()
+                        .requestMatchers("/api/mobile/student/**").hasRole("STUDENT")
+                        .requestMatchers("/api/mobile/proctor/**").hasRole("PROCTOR")
+                        .requestMatchers("/api/mobile/staff/**").hasRole("STAFF")
+                        .requestMatchers("/api/mobile/**").hasAnyRole("STAFF", "PROCTOR", "STUDENT")
                         .requestMatchers("/otp-verify", "/otp-resend").hasRole("PRE_OTP")
                         .requestMatchers("/staff/**").hasRole("STAFF")
                         .requestMatchers("/proctor/**", "/api/station/**").hasRole("PROCTOR")
@@ -165,6 +215,36 @@ public class SecurityConfig {
                     "Truy cập trái thẩm quyền: " + request.getMethod() + " " + request.getRequestURI(), request);
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             request.getRequestDispatcher("/error/403").forward(request, response);
+        };
+    }
+
+    private OncePerRequestFilter mobileBearerFilter(MobileTokenService mobileTokenService, AuthService authService) {
+        return new OncePerRequestFilter() {
+            @Override
+            protected void doFilterInternal(HttpServletRequest request,
+                                            HttpServletResponse response,
+                                            FilterChain filterChain) throws ServletException, IOException {
+                String uri = request.getRequestURI();
+                if ((uri.startsWith("/api/mobile/") || uri.startsWith("/api/station/"))
+                        && SecurityContextHolder.getContext().getAuthentication() == null) {
+                    String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+                    if (header != null && header.startsWith("Bearer ")) {
+                        String rawToken = header.substring(7).trim();
+                        mobileTokenService.resolve(rawToken, MobileTokenService.TokenScope.FULL).ifPresent(session ->
+                                authService.findByUsername(session.username())
+                                        .filter(u -> u.getStatus() == UserStatus.ACTIVE)
+                                        .ifPresent(u -> {
+                                            Authentication auth = new UsernamePasswordAuthenticationToken(
+                                                    u.getUsername(),
+                                                    null,
+                                                    List.of(new SimpleGrantedAuthority("ROLE_" + u.getRole().name()))
+                                            );
+                                            SecurityContextHolder.getContext().setAuthentication(auth);
+                                        }));
+                    }
+                }
+                filterChain.doFilter(request, response);
+            }
         };
     }
 }

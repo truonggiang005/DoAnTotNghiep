@@ -47,5 +47,12 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>ExamFace sử dụng camera để quét mã QR và xác thực khuôn mặt phòng thi.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>ExamFace sử dụng thư viện ảnh để sinh viên chọn ảnh thẻ khuôn mặt tải lên hệ thống.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 </dict>
 </plist>
