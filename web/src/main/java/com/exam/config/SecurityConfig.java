@@ -46,6 +46,7 @@ public class SecurityConfig {
 
     public static final String SESSION_PENDING_OTP_USER = "PENDING_OTP_USERNAME";
     public static final String SESSION_DEV_OTP_PREVIEW = "DEV_OTP_PREVIEW";
+    public static final String SESSION_OTP_EXPIRES_AT = "OTP_EXPIRES_AT_MS";
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -66,7 +67,7 @@ public class SecurityConfig {
                 "capacitor://localhost",
                 "http://localhost",
                 "http://localhost:*"
-        ));
+            ));
         cfg.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
         cfg.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         cfg.setAllowCredentials(false);
@@ -126,9 +127,22 @@ public class SecurityConfig {
                         .logoutSuccessHandler(logoutSuccessHandler(authService, auditLogService))
                         .permitAll()
                 )
-                .exceptionHandling(ex -> ex
-                        .accessDeniedHandler(accessDeniedHandler(authService, auditLogService))
-                )
+                .exceptionHandling(ex -> {
+                    var webLoginEntryPoint = new org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint("/login");
+                    ex.authenticationEntryPoint((request, response, authException) -> {
+                        String uri = request.getRequestURI();
+                        if (uri.startsWith("/api/mobile/") || uri.startsWith("/api/station/")) {
+                            writeJsonError(
+                                    response,
+                                    HttpServletResponse.SC_UNAUTHORIZED,
+                                    "Phiên đăng nhập chưa xác thực hoặc đã hết hạn."
+                            );
+                            return;
+                        }
+                        webLoginEntryPoint.commence(request, response, authException);
+                    });
+                    ex.accessDeniedHandler(accessDeniedHandler(authService, auditLogService));
+                })
                 .headers(headers -> headers
                         .frameOptions(frame -> frame.deny())
                         .contentTypeOptions(ct -> {})
@@ -161,6 +175,8 @@ public class SecurityConfig {
             securityContextRepository.saveContext(context, request, response);
 
             request.getSession(true).setAttribute(SESSION_PENDING_OTP_USER, user.getUsername());
+            request.getSession(true).setAttribute(SESSION_OTP_EXPIRES_AT,
+                    System.currentTimeMillis() + (appProperties.getOtp().getTtlSeconds() * 1000L));
             if (appProperties.getOtp().isDevDisplay()) {
                 request.getSession(true).setAttribute(SESSION_DEV_OTP_PREVIEW, otpCode);
             } else {
@@ -204,18 +220,31 @@ public class SecurityConfig {
     private AccessDeniedHandler accessDeniedHandler(AuthService authService, AuditLogService auditLogService) {
         return (request, response, accessDeniedException) -> {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            String uri = request.getRequestURI();
+            User actor = auth == null ? null : authService.findByUsername(auth.getName()).orElse(null);
+            String actorName = auth == null ? "anonymous" : auth.getName();
+            auditLogService.record(actor, actorName, "ACCESS_DENIED", "ROUTE", uri,
+                    "Truy cập trái thẩm quyền: " + request.getMethod() + " " + uri, request);
+            if (uri.startsWith("/api/mobile/") || uri.startsWith("/api/station/")) {
+                writeJsonError(response, HttpServletResponse.SC_FORBIDDEN, "Không có quyền truy cập chức năng này.");
+                return;
+            }
             if (auth != null && auth.getAuthorities().stream()
                     .anyMatch(a -> "ROLE_PRE_OTP".equals(a.getAuthority()))) {
                 response.sendRedirect("/otp-verify");
                 return;
             }
-            User actor = auth == null ? null : authService.findByUsername(auth.getName()).orElse(null);
-            String actorName = auth == null ? "anonymous" : auth.getName();
-            auditLogService.record(actor, actorName, "ACCESS_DENIED", "ROUTE", request.getRequestURI(),
-                    "Truy cập trái thẩm quyền: " + request.getMethod() + " " + request.getRequestURI(), request);
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             request.getRequestDispatcher("/error/403").forward(request, response);
         };
+    }
+
+    private static void writeJsonError(HttpServletResponse response, int status, String message) throws IOException {
+        response.setStatus(status);
+        response.setCharacterEncoding("UTF-8");
+        response.setContentType("application/json;charset=UTF-8");
+        String escaped = message.replace("\\", "\\\\").replace("\"", "\\\"");
+        response.getWriter().write("{\"ok\":false,\"message\":\"" + escaped + "\"}");
     }
 
     private OncePerRequestFilter mobileBearerFilter(MobileTokenService mobileTokenService, AuthService authService) {

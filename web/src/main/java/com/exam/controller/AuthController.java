@@ -81,6 +81,7 @@ public class AuthController {
         model.addAttribute("username", user.getUsername());
         model.addAttribute("fullName", user.getFullName());
         model.addAttribute("ttlSeconds", appProperties.getOtp().getTtlSeconds());
+        model.addAttribute("remainingSeconds", computeRemainingSeconds(session));
         model.addAttribute("resent", resent != null);
         if (appProperties.getOtp().isDevDisplay()) {
             model.addAttribute("devOtpPreview", session.getAttribute(SecurityConfig.SESSION_DEV_OTP_PREVIEW));
@@ -111,6 +112,7 @@ public class AuthController {
 
             session.removeAttribute(SecurityConfig.SESSION_PENDING_OTP_USER);
             session.removeAttribute(SecurityConfig.SESSION_DEV_OTP_PREVIEW);
+            session.removeAttribute(SecurityConfig.SESSION_OTP_EXPIRES_AT);
 
             auditLogService.record(user, user.getUsername(), "LOGIN_OTP_SUCCESS", "USER",
                     String.valueOf(user.getId()), "Hoàn tất đăng nhập 2 lớp qua OTP", request);
@@ -131,6 +133,7 @@ public class AuthController {
         model.addAttribute("username", user.getUsername());
         model.addAttribute("fullName", user.getFullName());
         model.addAttribute("ttlSeconds", appProperties.getOtp().getTtlSeconds());
+        model.addAttribute("remainingSeconds", computeRemainingSeconds(session));
         model.addAttribute("errorMsg", errorMsg);
         if (appProperties.getOtp().isDevDisplay()) {
             model.addAttribute("devOtpPreview", session.getAttribute(SecurityConfig.SESSION_DEV_OTP_PREVIEW));
@@ -144,12 +147,23 @@ public class AuthController {
                             HttpSession session) {
         User user = authService.findByUsernameOrThrow(authentication.getName());
         String newCode = otpService.issueOtp(user, OtpPurpose.LOGIN);
+        long expiresAtMs = System.currentTimeMillis() + (appProperties.getOtp().getTtlSeconds() * 1000L);
+        session.setAttribute(SecurityConfig.SESSION_OTP_EXPIRES_AT, expiresAtMs);
         if (appProperties.getOtp().isDevDisplay()) {
             session.setAttribute(SecurityConfig.SESSION_DEV_OTP_PREVIEW, newCode);
         }
         auditLogService.record(user, user.getUsername(), "OTP_RESENT", "USER",
                 String.valueOf(user.getId()), "Yêu cầu gửi lại mã OTP mới", request);
         return "redirect:/otp-verify?resent";
+    }
+
+    private long computeRemainingSeconds(HttpSession session) {
+        int ttl = appProperties.getOtp().getTtlSeconds();
+        Object raw = session.getAttribute(SecurityConfig.SESSION_OTP_EXPIRES_AT);
+        if (raw instanceof Long expMs) {
+            return Math.max(0L, (expMs - System.currentTimeMillis() + 999L) / 1000L);
+        }
+        return ttl;
     }
 
     @GetMapping("/home")

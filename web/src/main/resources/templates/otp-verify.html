@@ -3,53 +3,93 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0f172a">
+    <meta name="theme-color" content="#1d4982">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <link rel="manifest" th:href="@{/manifest.webmanifest}">
     <link rel="apple-touch-icon" th:href="@{/images/icon-192.png}">
-    <title>Xác thực OTP - Hệ thống Quản lý Kỳ thi</title>
+    <title>Xác thực OTP - Cổng ExamFace</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </head>
 <body>
 <header class="topbar">
-    <div class="brand">Hệ thống Thi cử &amp; Xác thực Khuôn mặt</div>
-    <div class="nav-actions">
-        <form th:action="@{/logout}" method="post" style="margin:0;">
-            <button type="submit" class="btn btn-link">Hủy đăng nhập</button>
-        </form>
+    <div class="topbar-inner">
+        <div class="topbar-left">
+            <span class="brand">
+                <span class="brand-emblem">EF</span>
+                <span class="brand-text">ExamFace — Xác thực Bảo mật</span>
+            </span>
+        </div>
+        <div class="topbar-right" style="display:flex;">
+            <form th:action="@{/logout}" method="post" style="margin:0;">
+                <button type="submit" class="nav-logout-btn">Hủy đăng nhập</button>
+            </form>
+        </div>
     </div>
 </header>
 
 <main class="auth-wrap">
-    <div class="card">
-        <h2>Xác thực OTP</h2>
-        <p class="muted">
-            Bước 2/2 cho tài khoản <strong th:text="${username}">user</strong>
-            (<span th:text="${fullName}">Họ tên</span>). Mã có hiệu lực trong
-            <strong th:text="${ttlSeconds}">300</strong> giây.
-        </p>
+    <div class="card auth-portal-card">
+        <div class="otp-shield-head">
+            <div class="otp-shield-icon">✓</div>
+            <div>
+                <h2 style="margin:0 0 0.15rem 0;font-size:1.18rem;">Xác thực 2 lớp (OTP)</h2>
+                <p class="muted" style="margin:0;font-size:0.84rem;">Bước 2/2: Nhập mã xác nhận gồm 6 chữ số để vào hệ thống.</p>
+            </div>
+        </div>
+
+        <div class="otp-user-chip">
+            <span>Tài khoản:</span>
+            <strong th:text="${username}">user</strong>
+            <span>—</span>
+            <span th:text="${fullName}">Họ tên</span>
+        </div>
+
+        <div id="otpCountdownBox"
+             class="otp-timer-card"
+             th:attr="data-ttl=${ttlSeconds},data-remaining=${remainingSeconds != null ? remainingSeconds : ttlSeconds}">
+            <div class="otp-timer-row">
+                <span id="otpTimerLabel">Thời gian hiệu lực mã OTP</span>
+                <span id="otpTimerBadge" class="otp-timer-badge">--:--</span>
+            </div>
+            <div class="otp-timer-track">
+                <div id="otpTimerBar" class="otp-timer-fill"></div>
+            </div>
+        </div>
 
         <div th:if="${resent}" class="alert alert-success">
-            Đã tạo và gửi lại mã OTP mới. Mã cũ đã bị vô hiệu hóa.
+            Đã phát hành mã OTP mới và đặt lại thời gian đếm ngược. Mã cũ đã bị vô hiệu hóa.
         </div>
         <div th:if="${errorMsg}" class="alert alert-danger" th:text="${errorMsg}">
             Lỗi xác thực OTP
         </div>
-        <div th:if="${devOtpPreview}" class="alert alert-warn">
-            <strong>[Chế độ Dev/Demo Offline]</strong> Mã OTP hiện tại:
-            <code th:text="${devOtpPreview}" style="font-size:1.1rem;font-weight:700;">000000</code>
+        <div id="otpClientHint" class="alert alert-danger" style="display:none;"></div>
+
+        <div th:if="${devOtpPreview}" class="otp-dev-card">
+            <div>
+                <div style="font-size:0.75rem;font-weight:600;opacity:0.85;">Mã OTP Demo Offline</div>
+                <span class="otp-dev-code" th:text="${devOtpPreview}">000000</span>
+            </div>
+            <button type="button" id="btnQuickFillOtp" class="btn btn-secondary btn-sm"
+                    th:attr="data-code=${devOtpPreview}" data-no-lock="true">
+                Điền nhanh
+            </button>
         </div>
 
-        <form th:action="@{/otp-verify}" method="post">
-            <div class="form-group">
-                <label for="code">Nhập mã OTP (6 chữ số)</label>
-                <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6"
-                       placeholder="Ví dụ: 123456" required autofocus>
+        <form id="otpVerifyForm" th:action="@{/otp-verify}" method="post">
+            <input id="code" name="code" type="hidden" value="">
+            <label for="otpDigit1">Nhập mã OTP (6 chữ số)</label>
+            <div class="otp-digit-grid">
+                <input id="otpDigit1" class="otp-digit-box" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" autofocus aria-label="Số thứ 1">
+                <input class="otp-digit-box" type="text" inputmode="numeric" maxlength="1" aria-label="Số thứ 2">
+                <input class="otp-digit-box" type="text" inputmode="numeric" maxlength="1" aria-label="Số thứ 3">
+                <input class="otp-digit-box" type="text" inputmode="numeric" maxlength="1" aria-label="Số thứ 4">
+                <input class="otp-digit-box" type="text" inputmode="numeric" maxlength="1" aria-label="Số thứ 5">
+                <input class="otp-digit-box" type="text" inputmode="numeric" maxlength="1" aria-label="Số thứ 6">
             </div>
-            <button type="submit" class="btn btn-primary btn-full">Xác nhận OTP</button>
+            <button id="btnSubmitOtp" type="submit" class="btn btn-primary btn-full">Xác nhận OTP &amp; Đăng nhập</button>
         </form>
 
-        <form th:action="@{/otp-resend}" method="post" style="margin-top:0.75rem;">
+        <form th:action="@{/otp-resend}" method="post" style="margin-top:0.65rem;">
             <button type="submit" class="btn btn-secondary btn-full">Gửi lại mã OTP mới</button>
         </form>
     </div>
